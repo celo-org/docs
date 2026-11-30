@@ -100,7 +100,12 @@ Already answered by standard reports, no setup needed:
 
 This is the only layer that could see non-JS bot traffic. **None of it is in place today.**
 
-`docs.celo.org` is a plain, DNS-only CNAME to `cname.vercel-dns.com`, and the addresses behind it (`76.76.21.93`, `66.33.60.194`) are Vercel's. A Cloudflare-proxied record returns Cloudflare addresses and hides the CNAME target, so a visible CNAME to Vercel is proof the record is *not* proxied. The `cf-ray` and `cf-cache-status` headers come from a Cloudflare layer upstream of Vercel, not from the `celo.org` zone — note `server: Vercel` on the same response. AI Crawl Control on the `celo.org` zone would therefore see nothing from this hostname.
+`docs.celo.org` is a plain, DNS-only CNAME to `cname.mintlify.builders`, which resolves to Cloudflare addresses operated for Mintlify, not by us. The `celo.org` zone is on Cloudflare, but a record proxied by our zone hides its CNAME target, so a visible CNAME to Mintlify is proof the record is *not* proxied by us. The `server: cloudflare`, `cf-ray` and `cf-cache-status` headers come from Mintlify's Cloudflare layer (the same response carries `x-mint-proxy-version`), in front of Mintlify's Vercel origin (`x-vercel-id`). AI Crawl Control on the `celo.org` zone would therefore see nothing from this hostname. Check the current state with:
+
+```bash
+dig +short CNAME docs.celo.org                                  # cname.mintlify.builders. = not proxied by our zone
+curl -sI https://docs.celo.org/ | grep -i -E '^(server|x-mint-proxy-version|x-vercel-id)'
+```
 
 Everything below is conditional on first moving `docs.celo.org` behind the zone, which is a DNS change someone has to make and decide on:
 
