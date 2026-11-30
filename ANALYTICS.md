@@ -26,7 +26,7 @@ already assigns `/docs.json` to the same team. Request access through the team.
 | GA4 property | `G-0CXEKQ81V2` | `@celo-org/devrel` |
 | GTM container | `GTM-NP9GP2BT` | `@celo-org/devrel` |
 | Cloudflare zone / DNS for `docs.celo.org` | `celo.org` zone; `docs.celo.org` is **not** proxied today | `@celo-org/devrel` |
-| Mintlify org | Starter plan (established in #2250) | `@celo-org/devrel` |
+| Mintlify org | Free plan (established in #2250) | `@celo-org/devrel` |
 
 The permission that matters when a tag needs fixing is **Publish** on the GTM container;
 Edit rights cannot ship a change.
@@ -53,7 +53,7 @@ Edit rights cannot ship a change.
 `assistant.js` loads `https://docs-assistant.celo.org/widget.js` with `crossOrigin = 'anonymous'`; the host sends `access-control-allow-origin: *` from the `/widget.js` headers rule in `docs-ai-assistant`'s `next.config.ts`, so the load works under CORS. Anyone editing that rule should know docs.celo.org depends on it. There is **no Subresource Integrity hash and no site-specific Content-Security-Policy**:
 
 - An `integrity` hash pins one build, so it would break the widget on every widget deploy.
-- The site is on Mintlify's Free plan, and Mintlify sets the response headers. Every hosted site gets Mintlify's [default CSP](https://www.mintlify.com/docs/deploy/csp-configuration), whose `script-src` is `'self' 'unsafe-inline' 'unsafe-eval' https:`. That allows a script from any HTTPS origin, so it does nothing to limit the widget host. `docs.json` has no setting for response headers. The only way to send our own CSP is a reverse proxy we run in front of Mintlify, and that policy would still have to allow Mintlify's own hosts and inline scripts.
+- The site is on Mintlify's Free plan, and Mintlify sets the response headers. Every hosted site gets Mintlify's [default CSP](https://www.mintlify.com/docs/deploy/csp-configuration), whose `script-src` is `'self' 'unsafe-inline' 'unsafe-eval' https:`. That allows a script from any HTTPS origin, so it does nothing to limit the widget host. `docs.json` has no setting for response headers. Sending our own CSP would take a reverse proxy in front of Mintlify; if Runbook 3 is ever done, the policy could be set there with a Cloudflare response header rule. It still would not protect against the case that matters: any allowlist has to include `docs-assistant.celo.org`, so it would not stop a compromised widget host, and it would also have to allow Mintlify's own hosts and inline scripts.
 
 Whoever controls `docs-assistant.celo.org` can therefore run script on every docs page, so changes to that host need the same review as a change to this repo (#2302).
 
@@ -119,4 +119,4 @@ Once proxied, Cloudflare Analytics (total requests) vs GA4 (sessions) would also
 - **JS-capable agentic browsers** (Comet, Atlas, computer-use agents) execute the GA4 tag and count as humans; `is_automated` catches only naive automation.
 - **MCP traffic, both volume and content.** Requests to `https://docs.celo.org/mcp` are invisible to GA4, which needs JavaScript. They are not visible in our Cloudflare analytics either, because the hostname is not behind our zone (see Runbook 3) — that would only become true after the DNS change. And even then, what no layer here can show is **what was asked**: the question text, which tool was called, whether the answer cited anything.
 
-  Mintlify's own dashboard would cover part of that, but it needs the Pro plan ($450/mo), which #2250 evaluated and declined — the site was previously on Pro and deliberately moved to Starter. Query-level signal comes from the in-page assistant instead, and it is already implemented on both sides — see “What is instrumented in this repo” above.
+  Mintlify's own dashboard would cover part of that, but it needs the Pro plan ($450/mo), which #2250 evaluated and declined — the site was previously on Pro and deliberately moved to the lower tier, now Mintlify's Free plan. Query-level signal comes from the in-page assistant instead, and it is already implemented on both sides — see “What is instrumented in this repo” above.
