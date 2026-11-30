@@ -97,6 +97,25 @@ Independent verification hooks for high-stakes operations.
 | **TEE Attestation** | Hardware-isolated execution proofs | High-assurance requirements |
 
 
+The agent's owner (or an approved operator) asks a named validator to check a piece of work, and the validator posts a result from 0 to 100. The registry judges nothing; it records who asked whom and what they answered.
+
+<Warning>
+The Validation Registry is a preview. The validation part of the ERC-8004 spec is still being revised, and the contract is an upgradeable proxy owned by a single externally owned account, so its behaviour can change. Check the implementation before you rely on a result (see the security notes below).
+</Warning>
+
+**Key functions:**
+- `validationRequest(validatorAddress, agentId, requestURI, requestHash)` - Ask a validator to check a job. Only the agent's owner or an approved operator can call it
+- `validationResponse(requestHash, response, responseURI, responseHash, tag)` - Post a result (0-100). Only the named validator can call it, and a later answer overwrites an earlier one
+- `getValidationStatus(requestHash)` - Read one request: validator, agentId, response, responseHash, tag, lastUpdate
+- `getSummary(agentId, validatorAddresses, tag)` - Count and integer average over answered requests
+
+**Security notes:**
+- `requestHash` is global, first-come, and not bound to the sender. Anyone who sees your pending transaction can register the same hash first under their own agent, and a nonce in the job does not stop this. After your request is mined, check that `getValidationStatus(requestHash)` returns your `agentId` and validator. A validator should check that the `agentId` inside the job matches the on-chain one before answering.
+- Pass the validators you trust to `getSummary`. With an empty list every validator counts, including an owner who names their own address as validator.
+- `getSummary` loops over every request for the agent, and an owner can add requests without limit. For agents with many requests, read `getAgentValidations` and the `ValidationResponse` events instead.
+- `getValidationStatus` does not say whether a request was answered: an unanswered request reads as `response = 0`. Look for the validator's `ValidationResponse` event.
+- Verify a registry by its address and its ERC-1967 implementation (`0xDB31f5d9167f8ebc8B30FbBF814c4d297c2D7F99` on both networks), not by asking the contract: any contract can return the right Identity Registry from `getIdentityRegistry()`.
+
 Check out the [repository](https://github.com/erc-8004/erc-8004-contracts/tree/master) of the ERC-8004 protocol for agent discovery and trust through reputation and validation.
 
 
@@ -108,6 +127,7 @@ Check out the [repository](https://github.com/erc-8004/erc-8004-contracts/tree/m
 |----------|---------|
 | Identity Registry |  0x8004A169FB4a3325136EB29fA0ceB6D2e539a432 |
 | Reputation Registry |  0x8004BAa17C55a88189AE136b182e5fdA19dE9b63 |
+| Validation Registry (preview) | 0x8004Cc8439f36fd5F9F049D9fF86523Df6dAAB58 |
 
 ### Celo Sepolia (testnet)
 
@@ -115,6 +135,7 @@ Check out the [repository](https://github.com/erc-8004/erc-8004-contracts/tree/m
 |----------|---------|
 | Identity Registry | 0x8004A818BFB912233c491871b3d84c89A494BD9e |
 | Reputation Registry | 0x8004B663056A597Dffe9eCcC1965A193B7388713 |
+| Validation Registry (preview) | 0x8004Cb1BF31DAf7788923b405b754f57acEB4272 |
 
 ## Quick start
 
