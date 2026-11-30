@@ -22,8 +22,6 @@ The guardian pauses the system before the upgrade. One governance transaction th
 
 CELO deposits go through `CeloGasBridgeL1` instead of `OptimismPortal2.depositERC20Transaction()`, which is removed. In custom gas token mode, `OptimismPortal2` rejects deposits and withdrawals that carry value.
 
-The governance proposal is TBD.
-
 ### L2 changes
 
 The upgrade activates in the first L2 block whose L1 origin contains the `EscrowSeeded` event. That block contains only deposit transactions. They install the CGT v2 predeploys `NativeAssetLiquidity` (`0x4200000000000000000000000000000000000029`) and `LiquidityController` (`0x420000000000000000000000000000000000002a`), which hold and release native CELO, and the Celo-specific `CeloGasBridgeL2` (`0x42000000000000000000000000000000000007ef`), which pairs with `CeloGasBridgeL1`. They also upgrade `L1Block`, `L2ToL1MessagePasser` and the sequencer fee vault to their CGT v2 versions.
