@@ -26,7 +26,7 @@ already assigns `/docs.json` to the same team. Request access through the team.
 | GA4 property | `G-0CXEKQ81V2` | `@celo-org/devrel` |
 | GTM container | `GTM-NP9GP2BT` | `@celo-org/devrel` |
 | Cloudflare zone / DNS for `docs.celo.org` | `celo.org` zone; `docs.celo.org` is **not** proxied today | `@celo-org/devrel` |
-| Mintlify org | Starter plan (established in #2250) | `@celo-org/devrel` |
+| Mintlify org | Free plan (established in #2250) | `@celo-org/devrel` |
 
 The permission that matters when a tag needs fixing is **Publish** on the GTM container;
 Edit rights cannot ship a change.
@@ -37,19 +37,25 @@ Edit rights cannot ship a change.
 - `snippets/AddNetworkButton.jsx` pushes `dataLayer` events: `add_network_click` on click, and `add_network_result` with `result` = `success` | `rejected` | `error` | `no_wallet` and `network` = chain name. This is the highest-intent action on the site.
 - The docs assistant is instrumented on both sides, in `celo-org/docs-ai-assistant` rather than in this repo:
   - **Client (GA4).** `widget.js` reuses the page's existing `window.gtag` rather than loading a second tracker, and emits `assistant_opened`, `assistant_question` (`answered`, `escalated`, `truncated`), `assistant_escalate`, `assistant_new_chat`, `assistant_copy`, `assistant_citation_click` (`href`) and `assistant_error` (`from_api`, `status`). Question text is deliberately never sent to GA4.
-  - **Server (Redis).** `app/api/chat/route.ts` calls `logQuestion()`, which pushes `{question, model, citedUrls, answered, timestamp, refused}` onto the Upstash Redis list `docs-assistant:questions`, trimmed to the most recent 10,000. Without Redis configured it falls back to `console.log`, which on Vercel is short-retention only. **This list is the docs-gap signal** — the uncited questions in it are the pages that need writing.
+  - **Server (Redis).** `app/api/chat/route.ts` calls `logQuestion()` in `lib/question-log.ts`, which pushes `{question, model, citedUrls, answered, timestamp}` (plus `refused`, `category`, `leaked` or `fsOutOfRoot` when they apply) onto the Upstash Redis list `docs-assistant:questions`, trimmed to the most recent 10,000. Without Redis configured it falls back to `console.log`, which on Vercel is short-retention only. **This list is the docs-gap signal** — the uncited questions in it are the pages that need writing.
 - A handful of outbound partner links carry manual UTM parameters (`build/tools/libraries-sdks/reown/index.mdx`, `build/tools/indexers/goldrush.mdx`). Those let the partner attribute traffic to us; the planned GTM outbound-click tag answers a different question — what our readers click.
 
 ### Reviewing unanswered questions
 
-- **Weekly:** an automated report files a "Docs assistant: N unanswered questions" issue listing questions that returned no citation, with injection and enumeration probes shown as a count and only a short sample.
+- **Weekly:** an automated report files a "Docs assistant: N unanswered questions" issue listing questions that returned no citation. Each question is shown as a code span with emails, addresses, keys and URLs redacted; off-topic refusals are skipped, and injection and enumeration probes are shown only as a count.
 - **Owned task:** `@celo-org/devrel` triages each weekly issue and closes it once its real gaps have been turned into doc issues. Questions that were refused as off-topic carry `refused: true` and are not gaps.
-- The Redis list `docs-assistant:questions` is the raw store for digging deeper. It holds raw question text.
-- Do not copy question text into other issues, PRs or commits; describe the topic instead. The weekly bot report currently pastes raw questions into a public issue. Redacting it, skipping `refused: true` entries and expiring the Redis log is tracked in the `docs-ai-assistant` repository, issue #3.
+- The Redis list `docs-assistant:questions` is the raw store for digging deeper. It holds the latest 10,000 questions, redacted and capped at 300 characters (via `clampQuestion()` in `lib/redact.ts`), and expires after 30 days without a new question.
+- Do not copy question text into other issues, PRs or commits; describe the topic instead.
+- The probe filter misses some probes, and those land in the gap table as if they were reader questions. Triage counts them as probes, not gaps, and reports the pattern (never the payload) in the `docs-ai-assistant` repository.
 
 ### Script hardening
 
-`assistant.js` loads `https://docs-assistant.celo.org/widget.js` with `crossOrigin = 'anonymous'`; the host sends `access-control-allow-origin: *` from the `/widget.js` headers rule in `docs-ai-assistant`'s `next.config.ts`, so the load works under CORS. Anyone editing that rule should know docs.celo.org depends on it. There is **no Subresource Integrity hash and no Content-Security-Policy** on this site: an `integrity` hash would break the widget on every widget deploy, and the Mintlify Starter plan offers no header configuration we have confirmed. Whoever controls `docs-assistant.celo.org` can therefore run script on every docs page, so changes to that host need the same review as a change to this repo (#2302).
+`assistant.js` loads `https://docs-assistant.celo.org/widget.js` with `crossOrigin = 'anonymous'`; the host sends `access-control-allow-origin: *` from the `/widget.js` headers rule in `docs-ai-assistant`'s `next.config.ts`, so the load works under CORS. Anyone editing that rule should know docs.celo.org depends on it. There is **no Subresource Integrity hash and no site-specific Content-Security-Policy**:
+
+- An `integrity` hash pins one build, so it would break the widget on every widget deploy.
+- The site is on Mintlify's Free plan, and Mintlify sets the response headers. Every hosted site gets Mintlify's [default CSP](https://www.mintlify.com/docs/deploy/csp-configuration), whose `script-src` is `'self' 'unsafe-inline' 'unsafe-eval' https:`. That allows a script from any HTTPS origin, so it does nothing to limit the widget host. `docs.json` has no setting for response headers. Sending our own CSP would take a reverse proxy in front of Mintlify; if Runbook 3 is ever done, the policy could be set there with a Cloudflare response header rule. It still would not protect against the case that matters: any allowlist has to include `docs-assistant.celo.org`, so it would not stop a compromised widget host, and it would also have to allow Mintlify's own hosts and inline scripts.
+
+Whoever controls `docs-assistant.celo.org` can therefore run script on every docs page, so changes to that host need the same review as a change to this repo (#2302).
 
 ## Runbook 1: Google Tag Manager container
 
@@ -94,7 +100,12 @@ Already answered by standard reports, no setup needed:
 
 This is the only layer that could see non-JS bot traffic. **None of it is in place today.**
 
-`docs.celo.org` is a plain, DNS-only CNAME to `cname.vercel-dns.com`, and the addresses behind it (`76.76.21.93`, `66.33.60.194`) are Vercel's. A Cloudflare-proxied record returns Cloudflare addresses and hides the CNAME target, so a visible CNAME to Vercel is proof the record is *not* proxied. The `cf-ray` and `cf-cache-status` headers come from a Cloudflare layer upstream of Vercel, not from the `celo.org` zone — note `server: Vercel` on the same response. AI Crawl Control on the `celo.org` zone would therefore see nothing from this hostname.
+`docs.celo.org` is a plain, DNS-only CNAME to `cname.mintlify.builders`, which resolves to Cloudflare addresses operated for Mintlify, not by us. The `celo.org` zone is on Cloudflare, but a record proxied by our zone hides its CNAME target, so a visible CNAME to Mintlify is proof the record is *not* proxied by us. The `server: cloudflare`, `cf-ray` and `cf-cache-status` headers come from Mintlify's Cloudflare layer (the same response carries `x-mint-proxy-version`), in front of Mintlify's Vercel origin (`x-vercel-id`). AI Crawl Control on the `celo.org` zone would therefore see nothing from this hostname. Check the current state with:
+
+```bash
+dig +short CNAME docs.celo.org                                  # cname.mintlify.builders. = not proxied by our zone
+curl -sI https://docs.celo.org/ | grep -i -E '^(server|x-mint-proxy-version|x-vercel-id)'
+```
 
 Everything below is conditional on first moving `docs.celo.org` behind the zone, which is a DNS change someone has to make and decide on:
 
@@ -113,4 +124,4 @@ Once proxied, Cloudflare Analytics (total requests) vs GA4 (sessions) would also
 - **JS-capable agentic browsers** (Comet, Atlas, computer-use agents) execute the GA4 tag and count as humans; `is_automated` catches only naive automation.
 - **MCP traffic, both volume and content.** Requests to `https://docs.celo.org/mcp` are invisible to GA4, which needs JavaScript. They are not visible in our Cloudflare analytics either, because the hostname is not behind our zone (see Runbook 3) — that would only become true after the DNS change. And even then, what no layer here can show is **what was asked**: the question text, which tool was called, whether the answer cited anything.
 
-  Mintlify's own dashboard would cover part of that, but it needs the Pro plan ($450/mo), which #2250 evaluated and declined — the site was previously on Pro and deliberately moved to Starter. Query-level signal comes from the in-page assistant instead, and it is already implemented on both sides — see “What is instrumented in this repo” above.
+  Mintlify's own dashboard would cover part of that, but it needs the Pro plan ($450/mo), which #2250 evaluated and declined — the site was previously on Pro and deliberately moved to the lower tier, now Mintlify's Free plan. Query-level signal comes from the in-page assistant instead, and it is already implemented on both sides — see “What is instrumented in this repo” above.
