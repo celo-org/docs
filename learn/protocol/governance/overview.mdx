@@ -10,7 +10,7 @@ This overview covers Celo governance and network management through the stakehol
 
 ## What is Celo governance?
 
-Celo uses a formal onchain governance mechanism to manage and upgrade the protocol such as for upgrading smart contracts, adding new stable currencies, or modifying the reserve target asset allocation. All changes must be agreed upon by CELO holders. A quorum threshold model is used to determine the number of votes needed for a proposal to pass.
+Celo uses a formal onchain governance mechanism to manage and upgrade the protocol, for example by upgrading smart contracts, adding new stable currencies, or modifying the reserve target asset allocation. All changes must be agreed upon by CELO holders. A quorum threshold model is used to determine the number of votes needed for a proposal to pass.
 
 <Note>
 For a detailed explanation of the entire governance process, and to view the latest proposals and discussions, make sure to check out the [Celo Governance GitHub repository](https://github.com/celo-org/governance).
@@ -18,7 +18,7 @@ For a detailed explanation of the entire governance process, and to view the lat
 
 ## Stakeholder proposal process
 
-Changes are managed via the Celo `Governance` smart contract. This contract acts as an "owner" for making modifications to other protocol smart contracts. Such smart contracts are termed **governable**. The `Governance` contract itself is governable, and owned by itself.
+Changes are managed via the Celo `Governance` smart contract. This contract acts as an "owner" for making modifications to other protocol smart contracts. Such smart contracts are termed **governable**. The `Governance` contract itself is governable and owned by itself.
 
 <Note>
 Please follow [this guide to create a proposal](/learn/protocol/governance/create-governance-proposal), but make sure to go through this page to fully understand the process before you do so.
@@ -40,39 +40,41 @@ The governance process follows three sequential phases, each with specific timin
 
 ### Proposal
 
-Any user may submit a Proposal to the Governance smart contract, along with a small deposit of CELO. This deposit is required to avoid spam proposals, and is refunded to the proposer when the proposal is dequeued. A Proposal consists of a list of transactions, and a description URL where voters can get more information about the proposal. It is encouraged that this description URL points to a CGP document in the [celo-org/celo-proposals](https://github.com/celo-org/celo-proposals) repository. Transaction data in the proposal includes the destination address, data, and value. If the proposal passes, the included transactions will be executed by the `Governance` contract.
+Any user may submit a proposal to the Governance smart contract, along with a small deposit of CELO. This deposit is required to avoid spam proposals and is refunded to the proposer when the proposal is dequeued. A proposal consists of a list of transactions and a description URL where voters can get more information about the proposal. It is encouraged that this description URL points to a CGP document in the [celo-org/governance](https://github.com/celo-org/governance) repository. Transaction data in the proposal includes the destination address, data, and value. If the proposal passes, the included transactions will be executed by the `Governance` contract.
 
-Submitted proposals are added to the queue of proposals. While a proposal is on this queue, voters may use their Locked CELO to upvote the proposal. Once per day the top three proposals, by weight of the Locked CELO upvoting them, are dequeued and moved into the Referendum phase. Note that if there are fewer than three proposals on the queue, all may be dequeued even if they have no upvotes. If a proposal has been on the queue for for more than 4 weeks, it expires and the deposit is forfeited.
+Submitted proposals are added to the queue of proposals. While a proposal is in the queue, voters may use their Locked CELO to upvote the proposal. Once per day, the top three proposals, by weight of the Locked CELO upvoting them, are dequeued and moved into the Referendum phase. Note that if there are fewer than three proposals in the queue, all may be dequeued even if they have no upvotes. If a proposal has been in the queue for more than 4 weeks, it expires and the deposit is forfeited.
 
 #### Types of proposals
 
-Governance Proposals must fall within one of the following categories to be considered acceptable.
+Governance proposals must fall within one of the following categories to be considered acceptable.
 
 |**Proposal Type**|**Governance Platform**|**Description**|**Submission Requirements**|**Quorum**|**Approval Threshold**|
 | --- | --- | --- | --- | --- | --- |
-|Celo Protocol Governance|Celo Governance Contracts|Celo Network decisions and Celo Protocol Improvements|Deposit of 10,000 Locked CELO.|Dynamic based on the current Celo Algorithm.|Dynamic based on the current Celo Algorithm.|
-|Smart Contract Governance|Celo Governance Contracts|onchain smart contract changes|Deposit of 10,000 Locked CELO.|Dynamic based on the current Celo Algorithm.|Dynamic based on the current Celo Algorithm.|
-|Celo Community Treasury Governance|Celo Governance Contracts|Funding proposals requesting over $500,000 in value in a single proposal.|Deposit of 10,000 Locked CELO.|Dynamic based on the current Celo Algorithm.|Dynamic based on the current Celo Algorithm.|
-|Mento Governance|Celo Governance Contracts|Mento reserve and protocol decisions. To separate once, Mento will establish their own Governance system in 2024.|Deposit of 10,000 Locked CELO.|Dynamic based on the current Celo Algorithm.|Dynamic based on the current Celo Algorithm.|
+|Celo Protocol Governance|Celo Governance Contracts|Celo network decisions and protocol improvements|Deposit of 10,000 CELO.|Dynamic, based on participation in recent proposals.|Set per contract and function, from 50% to 90%.|
+|Smart Contract Governance|Celo Governance Contracts|Onchain smart contract changes|Deposit of 10,000 CELO.|Dynamic, based on participation in recent proposals.|Set per contract and function, from 50% to 90%.|
+|Celo Community Treasury Governance|Celo Governance Contracts|Funding proposals requesting over $500,000 in value in a single proposal.|Deposit of 10,000 CELO.|Dynamic, based on participation in recent proposals.|Set per contract and function, from 50% to 90%.|
+|Mento Governance|Celo Governance Contracts|Mento stable asset issuance (the stablecoins, mint and burn, CDPs and reserve parameters) is governed by Celo Governance since MGP-19 (see [CGP-253](https://github.com/celo-org/governance/blob/main/CGPs/cgp-0253.md)). The Mento FX DEX and the MENTO token remain under Mento Governance.|Deposit of 10,000 CELO.|Dynamic, based on participation in recent proposals.|Set per contract and function, from 50% to 90%.|
 
 #### Feedback and review
 
 Proposals must be posted in the Celo Forum for review by the Celo community. It is required to post the proposal as a new discussion thread in the [Governance category](https://forum.celo.org/c/governance/12) and to mark it with **[DRAFT]** in the title. Proposal authors are expected to be responsive to feedback.
 
-A proposal needs to be up for discussion for at least **7 full days,** during which responsiveness from the author is mandatory.
+A proposal needs to be up for discussion for at least **7 full days** for funding requests and **2 full days** for technical and Mento proposals, during which responsiveness from the author is mandatory.
 
-After a proposal has received feedback and has been presented on the governance call the proposal author shall update the proposal thread title from [Draft] to [Final]. Authors shall also include a summary of incorporated feedback as a comment on their proposal thread so future reviewers can understand the proposal's progress. If feedback was gathered outside of the Forum (e.g., on Discord), proposal authors should include relevant links.
+For funding requests, two Governance Guardians confirm on the forum thread that the proposal follows the guidelines before it goes on-chain.
+
+After a proposal has received feedback and has been presented on a governance call, the proposal author shall update the proposal thread title from **[DRAFT]** to **[FINAL]**. Authors shall also include a summary of incorporated feedback as a comment on their proposal thread so future reviewers can understand the proposal's progress. If feedback was gathered outside of the forum (e.g., on Discord), proposal authors should include relevant links.
 
 ### Referendum
 
-Once dequeued, proposals move to the Referendum phase. Any user may vote YES, NO, or ABSTAIN on these proposals. Their vote's weight is determined by the weight of their Locked CELO. After the Referendum phase is over, which lasts seven days, each proposal is marked as passed or failed as a function of the votes and the corresponding passing function parameters.
+Once dequeued, proposals move to the Referendum phase. Any user may vote YES, NO, or ABSTAIN on these proposals. Each vote is weighted by the voter's Locked CELO. When the seven-day Referendum phase ends, each proposal is marked as passed or failed as a function of the votes and the corresponding passing function parameters.
 
-During the Referendum phase, the proposal can also receive approval from the designated Approvers (initially a 3 of 9 multi-signature address held by individuals from the Celo community. Approval is not required for a proposal to advance to the Execution phase, but is required before a proposal can be executed.
+During the Referendum phase, the proposal can also receive approval from the designated Approvers, a 3-of-14 multi-signature address held by individuals nominated by Celo Core Co., proposed on the Celo Forum and ratified through governance. The latest rotation was [CGP-243](https://github.com/celo-org/governance/blob/main/CGPs/cgp-0243.md), corrected by [CGP-254](https://github.com/celo-org/governance/blob/main/CGPs/cgp-0254.md), and the current owners can be read with `celocli multisig:show 0x41822d8A191fcfB1cfcA5F7048818aCd8eE933d3`. Approval is not required for a proposal to advance to the Execution phase, but is required before a proposal can be executed.
 
-In order for a proposal to pass, it must meet a minimum threshold for **participation**, and **agreement**:
+In order for a proposal to pass, it must meet a minimum threshold for **participation** and **agreement**:
 
-- Participation is the minimum portion of Locked CELO which must cast a vote for a proposal to pass. It exists to prevent proposals passing with very low participation. The participation requirement is calculated as a governable portion of the participation baseline, which is an exponential moving average of final participation in past governance proposals.
-- Agreement is the portion of votes cast that must be YES votes for a proposal to pass. Each contract and function can define a required level of agreement, and the required agreement for a proposal is the maximum requirement among its constituent transactions.
+- Participation is the minimum portion of Locked CELO that must cast a vote for a proposal to pass. It exists to prevent proposals from passing with very low participation. The participation requirement is calculated as a governable portion of the participation baseline, which is an exponential moving average of final participation in past governance proposals.
+- Agreement is the portion of votes cast that must be YES votes for a proposal to pass. The Governance constitution sets the required agreement for each contract and function, from 50% (the default) up to 90%, and the required agreement for a proposal is the highest requirement among its transactions. For example, a CELO transfer from the Community Fund needs 60%, and upgrading a core contract needs 90%.
 
 ### Execution
 
@@ -82,8 +84,8 @@ Proposals that graduate from the Referendum phase to the Execution phase may be 
 
 If a proposal is not accepted, a cool-off period is required for additional conversation and potential changes before the proposal can be resubmitted. There are two situations in which a cool-off period is required:
 
-1. If a proposal is rejected due to not reaching a quorum but having a majority of YES votes, the proposal is moved back to the discussion stage and may be submitted for a vote after waiting for 14 days.
+1. If a proposal is rejected because it did not reach quorum but had a majority of YES votes, the proposal is moved back to the discussion stage and may be submitted for a vote after waiting for 14 days.
 
 2. If a proposal is rejected and has a majority of NO votes, the proposal is moved back to the discussion stage and may be submitted for a vote after receiving approval from the Governance Guardians and waiting for 28 days.
 
-**Note**: In the event that a proposal meets or exceeds quorum, but is not approved in time, the proposers should be able to re-submit as soon as they are able. This would happen in rare situations when approvers are unable to approve during the 7-day Referendum phase or the 3-day Execution phase.
+**Note**: If a proposal meets or exceeds quorum but is not approved in time, the proposer can resubmit it as soon as they are ready. This happens in rare situations when the Approvers are unable to approve during the 7-day Referendum phase or the 3-day Execution phase.
