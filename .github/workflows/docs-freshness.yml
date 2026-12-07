@@ -10,6 +10,11 @@
 #     ANTHROPIC_API_KEY secret. Leave github_token unset so the action uses the App's token:
 #     PRs opened with the default GITHUB_TOKEN do not trigger docs-validation.yml.
 #   - Repository variable FRESHNESS_MAINTAINER = GitHub handle to assign the questions issue to.
+#   - Before the first scheduled run, dispatch it by hand with one page (pages: learn/ramps.mdx)
+#     and note the turns it used. The PR and the issue are written only at the end, so a run
+#     that hits --max-turns or timeout-minutes leaves neither: lower max_pages if 25 won't fit.
+#     The same run confirms that the deny rules hold and that git push and gh still work
+#     with CLAUDE_CODE_SUBPROCESS_ENV_SCRUB on.
 name: Docs freshness
 
 on:
@@ -26,10 +31,10 @@ on:
         required: false
         default: "25"
 
+# The workflow's GITHUB_TOKEN only checks out the repository. The branch push, the draft
+# PR and the issue all use the Claude GitHub App token the action gets through OIDC.
 permissions:
-  contents: write
-  pull-requests: write
-  issues: write
+  contents: read
   id-token: write # lets claude-code-action exchange OIDC for the Claude GitHub App token
 
 concurrency:
@@ -55,7 +60,7 @@ jobs:
           persist-credentials: false
 
       - name: Setup Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: "26"
 
@@ -67,18 +72,41 @@ jobs:
       - name: Install Foundry (cast, for on-chain checks)
         uses: foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf # v1
 
+      # RUN_YM names the branch and the commit; the allow rules below spell them out in full.
       - name: Install Python dependencies and set the run date
         run: |
           python -m pip install "pyyaml==6.0.4"
           echo "RUN_DATE=$(date -u +%F)" >> "$GITHUB_ENV"
+          echo "RUN_YM=$(date -u +%Y-%m)" >> "$GITHUB_ENV"
 
       - name: Prefetch the pinned Mintlify CLI
         run: npx -y mintlify@${{ env.MINTLIFY_VERSION }} --version
 
+      # CLAUDE_CODE_SUBPROCESS_ENV_SCRUB (next step) needs bubblewrap. The action installs it
+      # only when allowed_non_write_users is set, so install it here, the same way.
+      - name: Install subprocess isolation (bubblewrap)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends bubblewrap socat
+          if [ -f /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]; then
+            sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          fi
+
       # The agent may run only the commands the runbook needs, each as written there.
-      # No curl, node, python3 or bare npx: links are fetched with WebFetch.
+      # --permission-mode acceptEdits makes --allowedTools a strict list: at this action
+      # version a prompt run otherwise starts in auto mode, where a safety review can pass
+      # calls no rule covers. No curl, node, python3, grep or bare npx: links are fetched
+      # with WebFetch and files searched with the Grep tool.
+      # The git rules that write (branch, add, commit, push, ls-remote) are exact commands,
+      # so no extra flag or refspec fits them: the push can only reach this run's
+      # freshness/ branch. The deny rules keep the agent away from where credentials live:
+      # the process environment, the App token in .git/config and the runner's temp
+      # directory, and from commands that would read a file into a PR or issue body.
       - name: Run the freshness check
-        uses: anthropics/claude-code-action@4411a9e9b0283becf4b924f7bce360fd7756c78c # v1
+        uses: anthropics/claude-code-action@4411a9e9b0283becf4b924f7bce360fd7756c78c # v1.0.290
+        env:
+          # Strips credentials from the environment of every command the agent runs.
+          CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: "1"
         with:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
           prompt: |
@@ -86,6 +114,7 @@ jobs:
             Read AGENTS.md first.
             Inputs:
             - RUN_DATE: ${{ env.RUN_DATE }}
+            - RUN_YM: ${{ env.RUN_YM }}
             - FORCE_PAGES: ${{ inputs.pages }}
             - MAX_PAGES: ${{ inputs.max_pages || '25' }}
             - MAINTAINER: ${{ vars.FRESHNESS_MAINTAINER }}
@@ -96,14 +125,26 @@ jobs:
           claude_args: |
             --model claude-opus-5-5
             --max-turns 400
+            --permission-mode acceptEdits
+            --disallowedTools
+              "Read(//proc/**)" "Read(**/.git/config)" "Read(/${{ runner.temp }}/**)"
+              "Edit(**/.git/**)" "Edit(~/.*)" "Edit(~/.*/**)"
+              "Bash(git diff --no-index:*)"
+              "Bash(gh pr create --body-file:*)" "Bash(gh issue create --body-file:*)" "Bash(gh issue comment --body-file:*)"
+              "Bash(gh * --body-file*)" "Bash(gh * -F *)" "Bash(gh * --template*)"
             --allowedTools
               "Read" "Edit" "Write" "Glob" "Grep" "WebFetch" "WebSearch"
-              "Bash(git log:*)" "Bash(git status)" "Bash(git diff:*)" "Bash(git ls-remote:*)"
-              "Bash(git checkout -b:*)" "Bash(git add:*)" "Bash(git commit:*)" "Bash(git push -u origin:*)"
+              "Bash(git log:*)" "Bash(git status)" "Bash(git diff:*)"
+              "Bash(git ls-remote --heads origin freshness/${{ env.RUN_YM }})"
+              "Bash(git checkout -b freshness/${{ env.RUN_YM }})"
+              "Bash(git checkout -b freshness/${{ env.RUN_YM }}-${{ github.run_number }})"
+              "Bash(git add -A)"
+              "Bash(git commit -m 'docs: monthly freshness refresh ${{ env.RUN_YM }}')"
+              "Bash(git push -u origin freshness/${{ env.RUN_YM }})"
+              "Bash(git push -u origin freshness/${{ env.RUN_YM }}-${{ github.run_number }})"
               "Bash(npx mintlify@${{ env.MINTLIFY_VERSION }} broken-links)"
               "Bash(npx -p mintlify@${{ env.MINTLIFY_VERSION }} -c 'node scripts/check_components.mjs')"
               "Bash(python3 scripts/check_redirects.py)"
               "Bash(python3 .github/freshness/check_registry.py)"
               "Bash(cast call:*)" "Bash(cast code:*)" "Bash(npm view:*)"
               "Bash(gh pr create:*)" "Bash(gh issue create:*)" "Bash(gh issue comment:*)" "Bash(gh issue list:*)"
-              "Bash(grep:*)" "Bash(date:*)"

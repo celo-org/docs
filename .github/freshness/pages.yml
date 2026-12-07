@@ -99,7 +99,7 @@ pages:
       MiniPay stats (wallet activations, countries), supported stablecoins,
       Mini App discovery and submission links
     sources:
-      - https://www.opera.com/products/minipay
+      - https://minipay.to/
       - https://docs.minipay.xyz
     celopedia: [minipay-guide.md, minipay-requirements.md, minipay-docs-map.md]
 
@@ -129,7 +129,7 @@ pages:
     what: Facilitator URL, supported stablecoins, SDK package names and versions
     sources:
       - https://api.x402.celo.org
-      - https://www.x402.org
+      - https://x402.org/
     celopedia: [ai-agents.md, x402-seller-discoverability.md]
 
   - path: build/agents/buy.mdx
@@ -264,7 +264,7 @@ pages:
       Uniswap deployment addresses. AGENTS.md says partner addresses link out instead;
       raise a question on whether to replace the table with a link.
     sources:
-      - https://docs.uniswap.org/contracts/v3/reference/deployments/celo-deployments
+      - https://developers.uniswap.org/docs/protocols/v3/deployments/v3-celo-deployments
     celopedia: [contracts.md, defi-protocols.md]
 
   - path: build/tools/testnets/celo-sepolia/index.mdx
