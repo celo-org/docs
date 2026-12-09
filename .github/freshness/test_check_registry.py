@@ -1,5 +1,8 @@
 """Tests for check_registry.py. Run: python3 -m unittest discover -s .github/freshness -p 'test_*.py'"""
 import datetime
+import os
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -28,6 +31,10 @@ class FindProblemsTest(unittest.TestCase):
 
     def problems(self, *pages):
         return find_problems({"pages": list(pages)}, root=str(self.root))
+
+    def test_duplicate_with_dot_slash_is_caught(self):
+        problems = self.problems(entry("learn/ramps.mdx"), entry("./learn/ramps.mdx"))
+        self.assertEqual(problems, ["learn/ramps.mdx: listed twice (entries 0 and 1)"])
 
     def test_valid_registry(self):
         self.assertEqual(
@@ -97,6 +104,38 @@ class RegistryFileTest(unittest.TestCase):
         with open(repo / ".github/freshness/pages.yml", encoding="utf-8") as f:
             data = yaml.safe_load(f)
         self.assertEqual(find_problems(data, root=str(repo)), [])
+
+class MainExitCodeTest(unittest.TestCase):
+    """main() is what the workflows run; its exit code is the contract."""
+
+    SCRIPT = Path(__file__).with_name("check_registry.py")
+
+    def run_main(self, registry_text):
+        with tempfile.TemporaryDirectory() as root:
+            (Path(root) / "learn").mkdir()
+            (Path(root) / "learn" / "ramps.mdx").write_text("---\ntitle: Test\n---\n")
+            reg = Path(root) / "pages.yml"
+            reg.write_text(registry_text)
+            return subprocess.run(
+                [sys.executable, str(self.SCRIPT), str(reg)],
+                cwd=root, capture_output=True, text=True, check=False,
+            )
+
+    def test_exit_0_on_valid_registry(self):
+        result = self.run_main("pages:\n  - path: learn/ramps.mdx\n    cadence: monthly\n    last_verified: null\n")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("no problems found", result.stdout)
+
+    def test_exit_1_on_problem(self):
+        result = self.run_main("pages:\n  - path: learn/gone.mdx\n    cadence: weekly\n    last_verified: null\n")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("file not found", result.stdout)
+        self.assertIn("cadence", result.stdout)
+
+    def test_exit_1_on_unparseable_file(self):
+        result = self.run_main("pages: [\n")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("does not parse", result.stdout)
 
 
 if __name__ == "__main__":

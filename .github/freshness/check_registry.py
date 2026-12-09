@@ -10,6 +10,7 @@ docs-validation.yml runs it on every PR, so a PR that moves or deletes a registe
 fails here rather than in the next monthly run. The freshness run (RUNBOOK.md, step 3)
 runs it after it edits the registry.
 Run it from the repository root: python3 .github/freshness/check_registry.py
+An optional argument names another registry file (the tests use this).
 Tests: python3 -m unittest discover -s .github/freshness -p 'test_*.py'
 """
 
@@ -36,6 +37,9 @@ def find_problems(data, root="."):
             problems.append(f"entry {i}: not a mapping")
             continue
         path = page.get("path")
+        if isinstance(path, str):
+            # `./learn/ramps.mdx` and `learn/ramps.mdx` are the same page.
+            path = os.path.normpath(path)
         label = path if path else f"entry {i}"
         if not path:
             problems.append(f"entry {i}: no path")
@@ -68,19 +72,21 @@ def find_problems(data, root="."):
     return problems
 
 
-def main() -> int:
-    with open(REGISTRY, encoding="utf-8") as f:
+def main(argv=None) -> int:
+    argv = sys.argv[1:] if argv is None else argv
+    registry = argv[0] if argv else REGISTRY
+    with open(registry, encoding="utf-8") as f:
         try:
             data = yaml.safe_load(f)
         except yaml.YAMLError as e:
-            print(f"{REGISTRY}: does not parse: {e}")
+            print(f"{registry}: does not parse: {e}")
             return 1
     problems = find_problems(data)
     for problem in problems:
-        print(f"{REGISTRY}: {problem}")
+        print(f"{registry}: {problem}")
     if problems:
         return 1
-    print(f"{REGISTRY}: {len(data['pages'])} pages, all paths exist, no problems found")
+    print(f"{registry}: {len(data['pages'])} pages, all paths exist, no problems found")
     return 0
 
 
