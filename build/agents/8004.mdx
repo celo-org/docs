@@ -100,7 +100,7 @@ Independent verification hooks for high-stakes operations.
 The agent's owner (or an approved operator) asks a named validator to check a piece of work, and the validator posts a result from 0 to 100. The registry judges nothing; it records who asked whom and what they answered.
 
 <Warning>
-The Validation Registry is a preview. The validation part of the ERC-8004 spec is still being revised, and the contract is an upgradeable proxy owned by a single externally owned account, so its behaviour can change. Check the implementation before you rely on a result (see the security notes below).
+The Validation Registry is a preview. The validation part of the ERC-8004 spec is still being revised, and the contract is an upgradeable proxy owned by a single externally owned account, like the Identity and Reputation registries, so its behaviour can change. Check the implementation before you rely on a result (see the security notes below).
 </Warning>
 
 **Key functions:**
@@ -112,9 +112,9 @@ The Validation Registry is a preview. The validation part of the ERC-8004 spec i
 - `getValidatorRequests(validatorAddress)` - List the request hashes sent to a validator
 
 **Security notes:**
-- `requestHash` is global, first-come, and not bound to the sender. Anyone who sees your pending transaction can register the same hash first under their own agent, and a nonce in the job does not stop this. A taken hash makes `validationRequest` revert, so the request is never stored. If your request reverts with `exists`, the hash is taken: pick a new one. A validator should check that the `agentId` inside the job matches the on-chain one before answering.
+- `requestHash` is global, first-come, and not bound to the sender. Anyone who sees your pending transaction can register the same hash first under their own agent, and a nonce in the job does not stop this. A taken hash makes `validationRequest` revert with `exists`, so your request is never stored. If that happens, call `getValidationStatus(requestHash)`: if the `agentId` is yours, an earlier attempt already filed the request; if not, change the job, for example its nonce, and resend it with the new hash. Put your `agentId` in the job so a validator can check it against the on-chain `agentId` before answering.
 - Pass the validators you trust to `getSummary`. With an empty list every validator counts, including an owner who names their own address as validator.
-- `getSummary` loops over every request for the agent, and an owner can add requests without limit. For agents with many requests, read `getAgentValidations` and the `ValidationResponse` events instead.
+- `getSummary` loops over every request for the agent, and an owner can add requests without limit. For agents with many requests, read the `ValidationRequest` and `ValidationResponse` events filtered by `agentId` instead; `getAgentValidations` returns the same unbounded list.
 - `getValidationStatus` does not say whether a request was answered: an unanswered request reads as `response = 0`. Look for the validator's `ValidationResponse` event.
 - Verify a registry by its address and its ERC-1967 implementation, not by asking the contract: any contract can return the right Identity Registry from `getIdentityRegistry()`. The implementation is currently `0xDB31f5d9167f8ebc8B30FbBF814c4d297c2D7F99` on both networks. The proxy can be upgraded by a single key, so if it differs, read the new implementation's verified source before relying on it.
 
