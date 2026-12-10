@@ -1,0 +1,543 @@
+---
+title: Kulfi Upgrade
+sidebarTitle: Kulfi
+description: Integrate bridges, relayers and indexers with the CELO bridge contracts, flows, errors and events of the Kulfi upgrade, which moves CELO to the OP Stack's Custom Gas Token v2
+---
+
+This page is the reference for protocol developers, bridge developers, relayers and indexers on the Kulfi upgrade. For who must act, what to do and when, see the [Kulfi hardfork notice](/operate/notices/kulfi-upgrade).
+
+The Kulfi upgrade for the Celo network moves CELO, the network's gas token, from the OP Stack's legacy custom gas token design to Custom Gas Token v2 (CGT v2). It is a maintenance upgrade. It aligns Celo with the custom gas token design that current OP Stack releases support, so that Celo can adopt future OP Stack upgrades.
+
+## Specifications
+
+Optimism introduced CGT v2 for new chains in [Upgrade 18](https://docs.optimism.io/notices/archive/upgrade-18) ([op-contracts v6.0.0](https://github.com/ethereum-optimism/optimism/releases/tag/op-contracts/v6.0.0)) without a migration path for chains on the legacy design. The Kulfi upgrade adds that migration for Celo. For full technical details of CGT v2, see the Optimism documentation linked below.
+
+- [Optimism's Custom Gas Token documentation](https://docs.optimism.io/op-stack/features/custom-gas-token)
+- [Optimism's Custom Gas Token Specifications](https://specs.optimism.io/protocol/custom-gas-token/overview.html)
+- [Optimism's Upgrade 18 Notice](https://docs.optimism.io/notices/archive/upgrade-18)
+
+Under CGT v2, CELO moves between Ethereum and Celo through a dedicated pair of bridge contracts: `CeloGasBridgeL1` on Ethereum and `CeloGasBridgeL2` on Celo. `OptimismPortal2` and the cross-domain messengers carry the bridge's messages but no longer hold L1 CELO or mint native CELO.
+
+### L1 contract changes
+
+The guardian pauses the system before the upgrade. `CeloGasBridgeL1` is deployed and initialized ahead of time, and a separate governance transaction first upgrades the dispute game to its CGT v2 version. One atomic governance transaction from the L1 `ProxyAdmin` owner then does the rest, in this order:
+
+1. Moves all L1 CELO held by `OptimismPortal2` into `CeloGasBridgeL1` and records the amount as the escrow. `CeloGasBridgeL1` emits `EscrowSeeded`, which activates the L2 changes.
+2. Points `SystemConfig` at a `SuperchainConfig` (version 2.4.0 or later, address TBD; not necessarily the `SuperchainConfigProxy` on the L1 contracts page) instead of `CeloSuperchainConfig`.
+3. Upgrades the L1 contracts to op-contracts v6.0.0, with Celo's changes, through `OPContractsManager.upgrade()`.
+4. Sets the Celo pause flag in `SystemConfig`, so the system stays paused after the transaction.
+5. Enables the `CUSTOM_GAS_TOKEN` feature in `SystemConfig`.
+
+The transaction reverts unless the system is already paused. It moves the portal's whole L1 CELO balance at execution time. If that balance differs from the amount signed into the transaction, the portal emits `BalanceMismatch` and the actual balance moves. The system stays paused until the L2 upgrade has succeeded; see [Pause](#pause).
+
+CELO deposits go through `CeloGasBridgeL1` instead of `OptimismPortal2.depositERC20Transaction()`, which is removed. In custom gas token mode, `OptimismPortal2` rejects deposits that carry ETH and withdrawals that carry value; see [OptimismPortal2](#optimismportal2).
+
+The upgrade changes these L1 contracts. The upgraded contracts keep their proxy addresses, which are on the [L1 contracts](/build/tools/contracts/l1-contracts) page. Their implementation addresses, the `…Impl` rows on that page, change.
+
+| Contract | Change | Role after Kulfi |
+| --- | --- | --- |
+| L1 CELO (`CeloTokenProxy`) | Unchanged | The CELO ERC-20 on Ethereum, 18 decimals |
+| `CeloGasBridgeL1` | New. Address in [CeloGasBridgeL1](#celogasbridgel1) | Deposit entry point. Holds the escrow and pays out withdrawals |
+| `OptimismPortal2` | Upgraded, same address | Carries messages. Holds no L1 CELO after the move |
+| `L1CrossDomainMessenger` | Upgraded, same address | Carries the bridge messages |
+| `SystemConfig` | Upgraded, same address | Holds the `CUSTOM_GAS_TOKEN` feature flag and the Celo pause flag. Its gas paying token getters are removed |
+| `L1StandardBridge` | Upgraded, same address | Bridges other ERC-20 tokens as before |
+| `DisputeGameFactory`, `AnchorStateRegistry`, `OptimismMintableERC20Factory`, `L1ERC721Bridge` | Upgraded, same address | No CELO-specific change |
+
+### L2 changes
+
+The L2 changes run in a single activation block; see [Activation](#activation). They touch these predeploys, whose addresses are the same on Celo mainnet (42220) and Celo Sepolia (11142220):
+
+| Contract | Address | Change |
+| --- | --- | --- |
+| `CeloGasBridgeL2` | `0x42000000000000000000000000000000000007ef` | New. Withdrawal entry point and pays out deposits. Paired with `CeloGasBridgeL1` |
+| `LiquidityController` | `0x420000000000000000000000000000000000002a` | New. Lets authorized minters take native CELO from the reserve and return it. Activation makes `CeloGasBridgeL2` its only minter |
+| `NativeAssetLiquidity` | `0x4200000000000000000000000000000000000029` | New. Holds the reserve of native CELO |
+| `L1Block` | `0x4200000000000000000000000000000000000015` | Upgraded to `L1BlockCGT` |
+| `L2ToL1MessagePasser` | `0x4200000000000000000000000000000000000016` | Upgraded to `L2ToL1MessagePasserCGT`, which rejects withdrawals that carry CELO as `value` |
+| `L2CrossDomainMessenger` | `0x4200000000000000000000000000000000000007` | Upgraded. Reserves more L1 gas for each message |
+| `SequencerFeeVault` | `0x4200000000000000000000000000000000000011` | Upgraded to Celo's `CeloSequencerFeeVault`, which can also withdraw ERC-20 fee currencies |
+| `L2StandardBridge` | `0x4200000000000000000000000000000000000010` | Not upgraded. Its legacy `withdraw` and `withdrawTo` stop working |
+
+The three new predeploys already exist as proxies with no implementation, and activation installs their first implementations. Until then every call to them, views included, reverts with `Proxy: implementation not initialized`. The new implementations do not sit at the usual `0xc0d3…` predeploy implementation addresses.
+
+Native CELO and the CELO ERC-20 on Celo are unchanged, so [token duality](/operate/specification/token-duality) works as before.
+
+`L1Block` changes how it reports the gas token:
+
+- `isCustomGasToken()` returns `false` before activation and `true` from the activation block on.
+- `gasPayingToken()` reverts with `L1BlockCGT: deprecated`. Before Kulfi it returns the ETH placeholder `(0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE, 18)` on Celo.
+- `gasPayingTokenName()` and `gasPayingTokenSymbol()` return the name and symbol that activation stores in `LiquidityController`. Before Kulfi they return `Ether` and `ETH` on Celo.
+
+The WETH predeploy (`0x4200000000000000000000000000000000000006` on Celo mainnet (42220) and Celo Sepolia (11142220)) builds its name and symbol from these getters. It reports `Wrapped Ether` and `WETH` before Kulfi, and `Wrapped ` plus the new name and `W` plus the new symbol after activation.
+
+`L2StandardBridge` keeps its current implementation. Its legacy `withdraw` and `withdrawTo` functions call `L1Block.gasPayingToken()`, so after activation they revert with `L1BlockCGT: deprecated` for every token. `bridgeERC20` and `bridgeERC20To` keep working. Its functions that send native CELO, such as `bridgeETH` and `bridgeETHTo`, revert after activation.
+
+The upgraded `L2CrossDomainMessenger` (version `2.2.0-celo`) budgets 135,000 gas for finishing the relay on Ethereum and 15,000 gas between its gas check and the call. Both feed `baseGas()`, which sets the `gasLimit` of every L2-to-L1 message, not only CELO withdrawals, so that `gasLimit` rises at activation. For example, with `_minGasLimit` 200000 (an illustration, not a recommendation) and empty `_extraData`, a CELO withdrawal gets a `gasLimit` of 620,958.
+
+### Activation
+
+The upgrade activates in the first L2 block whose L1 origin is the Ethereum block that holds the `EscrowSeeded` log. Nodes accept only an `EscrowSeeded` emitted by the `CeloGasBridgeL1` address built into their release, with the indexed `portal` equal to `OptimismPortal2`. Because Celo takes finalized Ethereum blocks as L1 origin, activation comes about 15 to 25 minutes after the upgrade transaction. There is no activation timestamp.
+
+The activation block contains only deposit transactions, in this order:
+
+1. The L1-info deposit.
+2. The user deposits of its L1 origin block. They run against the legacy L2 contracts. These include legacy `depositERC20Transaction` deposits that came before the upgrade transaction in the same Ethereum block. They are credited under the legacy rules, and their L1 CELO is part of the amount the upgrade moved into `CeloGasBridgeL1`.
+3. 17 upgrade deposits, which:
+   - deploy `L1BlockCGT`, `L2ToL1MessagePasserCGT`, `NativeAssetLiquidity`, `LiquidityController`, `CeloGasBridgeL2` and `CeloSequencerFeeVault`
+   - upgrade `L1Block`, `L2ToL1MessagePasser` and `NativeAssetLiquidity`
+   - upgrade and initialize `LiquidityController` with the gas token name and symbol
+   - upgrade and initialize `CeloGasBridgeL2` with `CeloGasBridgeL1` as its other bridge and L1 CELO as `celoTokenL1`
+   - upgrade and initialize `CeloSequencerFeeVault` with the recipient, minimum withdrawal amount and withdrawal network of the current vault
+   - authorize `CeloGasBridgeL2` as a `LiquidityController` minter, then hand `LiquidityController` ownership to a governance owner (address TBD)
+   - deploy and upgrade `L2CrossDomainMessenger`
+   - call `L1Block.setCustomGasToken()`, which turns CGT v2 on
+4. A reserve funding deposit from `LiquidityController` to `NativeAssetLiquidity.deposit()`. It mints 1,000,000,000 CELO minus the amount in `EscrowSeeded` as new native CELO; see [Escrow and reserve](#escrow-and-reserve).
+
+The upgrade deposits for each network are TBD.
+
+Between the L1 upgrade transaction and activation, Celo still runs the legacy contracts. `L2ToL1MessagePasser` accepts withdrawals that carry CELO as `value`, and `OptimismPortal2` can never prove or finalize them after the upgrade.
+
+#### Failed activation
+
+If any of the activation deposits fails, Celo's execution client builds the block again from the same parent with only the L1-info deposit and the user deposits. op-node and the fault proof program accept that block. CGT v2 stays inactive, Celo keeps producing blocks under the legacy rules, and the L1 system stays paused.
+
+Retries are not automatic. Nodes act on a retry only if their release pins the hash of the retry bundle. A release can pin the hash of its own activation bundle, so a retry with the same bundle needs no new release; whether the Kulfi releases do this is TBD. Once nodes run such a release, the `SystemConfig` owner calls `CeloGasBridgeL1.requestCgtV2Retry(bundleHash)` on Ethereum. The call works only after the escrow is seeded and while the system is paused, and it emits `CgtV2RetryRequested(bundleHash, migratedAmount)`. The new attempt runs in the first L2 block whose L1 origin contains that event.
+
+While activation is pending or has failed, there is no CELO deposit path: legacy deposits are removed and `CeloGasBridgeL1` is paused. Legacy CELO withdrawals are still accepted, as described in [Activation](#activation).
+
+### Pause
+
+Before the upgrade, the guardian pauses the system through `CeloSuperchainConfig`. The upgrade transaction copies the pause into a Celo pause flag on `SystemConfig` (`celoPaused()`). From then on, `SystemConfig.paused()` returns `true` when the Celo pause flag is set, or when the `SuperchainConfig` reports a global pause or a pause for `OptimismPortal2`. The `SystemConfig` owner sets and clears the Celo flag with `SystemConfig.pause()` and `SystemConfig.unpause()`. `CeloGasBridgeL1.paused()`, `OptimismPortal2` and `L1CrossDomainMessenger` all read `SystemConfig.paused()`.
+
+| While the system is paused | Effect |
+| --- | --- |
+| `OptimismPortal2` prove and finalize | Revert with `OptimismPortal_CallPaused()` (`0xb9c3c2ef`), for every withdrawal |
+| `CeloGasBridgeL1.deposit` | Reverts with `CeloGasBridgeL1_Paused()` (`0x43ffa90a`) |
+| `L1CrossDomainMessenger.relayMessage` replays | Revert |
+| `OptimismPortal2.depositTransaction`, `L1CrossDomainMessenger.sendMessage`, `L1StandardBridge` deposits | Not blocked |
+| `CeloGasBridgeL2.withdraw` | Not blocked. `CeloGasBridgeL2` has no pause, and its `paused()` always returns `false` |
+| `CeloGasBridgeL2.finalizeDeposit` on Celo | Not blocked. A deposit accepted on Ethereum before a pause is still credited on Celo |
+
+Separately, the `LiquidityController` owner can stop all CELO bridging on Celo by removing `CeloGasBridgeL2` as a minter. `withdraw` and `finalizeDeposit` then revert with `LiquidityController_Unauthorized()` (`0x5fbc4ede`).
+
+### Escrow and reserve
+
+The total supply of CELO is fixed at 1,000,000,000. Two balances back the two sides of the bridge:
+
+- The escrow is the L1 CELO held by `CeloGasBridgeL1` on Ethereum. It backs the native CELO in circulation on Celo. `CeloGasBridgeL1` tracks it as `deposits(celoTokenL1, address(0))`.
+- The reserve is the native CELO held by `NativeAssetLiquidity` on Celo. It backs the L1 CELO in circulation on Ethereum.
+
+A deposit adds L1 CELO to the escrow on Ethereum, then pays the same amount of native CELO out of the reserve on Celo. A withdrawal adds native CELO to the reserve on Celo when it starts, then pays the same amount of L1 CELO out of the escrow on Ethereum when it is finalized. `LiquidityController.mint` and `burn` move native CELO out of and into the reserve; they do not create or destroy it.
+
+At the upgrade, the escrow starts with the L1 CELO moved from `OptimismPortal2`. That amount is `CeloGasBridgeL1.migratedAmount()`, the `amount` in `EscrowSeeded`, and the value in the `OptimismPortal2` proxy storage slot `keccak256("celo.op.portal.migrated") - 1`. The activation block mints the reserve as new native CELO: 1,000,000,000 CELO minus that amount, which equals the L1 CELO already circulating on Ethereum. The reported supplies do not change. L1 CELO `totalSupply()` and the CELO ERC-20's `totalSupply()` on Celo both stay at 1,000,000,000, but the sum of native balances on Celo rises by the reserve.
+
+When no transfer is in flight:
+
+```text
+CeloGasBridgeL1.deposits(celoTokenL1, address(0)) + NativeAssetLiquidity balance = 1,000,000,000 CELO
+```
+
+The sum is higher while a transfer is in flight, including a failed message waiting for replay, because a transfer adds to one side when it starts and takes from the other only when it completes. It stays higher for good after a transfer to an invalid recipient (see [Recipient rules](#recipient-rules)) and after native CELO reaches `NativeAssetLiquidity` outside the bridge. L1 CELO sent straight to `CeloGasBridgeL1` raises its token balance but not `deposits(...)`. The sum can fall below 1,000,000,000 only if the `LiquidityController` owner authorizes another minter that draws on the reserve.
+
+For supply tracking:
+
+- Use `deposits(celoTokenL1, address(0))` for bridged L1 CELO, and treat any extra token balance of `CeloGasBridgeL1` as donations.
+- Leave the `NativeAssetLiquidity` balance out of circulating supply on Celo.
+- Native CELO from legacy withdrawals stays in `L2ToL1MessagePasser` (`0x4200000000000000000000000000000000000016` on Celo mainnet (42220) and Celo Sepolia (11142220)). Activation does not burn it, and anyone can burn it with `burn()`. Leave it out of circulating supply as well.
+
+### Deposit flow
+
+A deposit is one transaction on Ethereum after an approval. The Celo side needs no user action.
+
+```mermaid
+sequenceDiagram
+  actor U as Depositor (Ethereum)
+  participant T as L1 CELO
+  participant B1 as CeloGasBridgeL1
+  participant M as Messengers and OptimismPortal2
+  participant B2 as CeloGasBridgeL2
+  participant LC as LiquidityController
+  participant R as NativeAssetLiquidity
+  actor To as Recipient (Celo)
+  U->>T: approve(CeloGasBridgeL1, amount)
+  U->>B1: deposit(to, amount, minGasLimit, extraData)
+  B1->>T: transferFrom(depositor, CeloGasBridgeL1, amount)
+  Note over B1: ERC20BridgeInitiated
+  B1->>M: sendMessage(finalizeDeposit, minGasLimit)
+  M->>B2: finalizeDeposit(from, to, amount, extraData)
+  B2->>LC: mint(to, amount)
+  LC->>R: withdraw(amount)
+  LC->>To: native CELO, no call
+  Note over B2: ERC20BridgeFinalized
+```
+
+1. The depositor approves `CeloGasBridgeL1` as spender on L1 CELO.
+2. `CeloGasBridgeL1.deposit` pulls the L1 CELO into the escrow and emits `ERC20BridgeInitiated`. It then sends `finalizeDeposit(from, to, amount, extraData)` to `CeloGasBridgeL2` through `L1CrossDomainMessenger`, which makes `OptimismPortal2` emit a deposit with no mint and no value.
+3. The deposit transaction runs on Celo once Celo takes that Ethereum block as L1 origin, about 15 to 25 minutes later. `L2CrossDomainMessenger` calls `CeloGasBridgeL2.finalizeDeposit`, which calls `LiquidityController.mint(to, amount)`. `LiquidityController` withdraws the CELO from `NativeAssetLiquidity` and pays it to `to`. `CeloGasBridgeL2` emits `ERC20BridgeFinalized`.
+
+How the deposit behaves:
+
+- No code runs at `to`. Native CELO reaches it through a contract that self-destructs into it (`SafeSend`), so a contract recipient gets the CELO even if its `receive` reverts, and a contract that counts deposits in `receive` misses them. Explorers that rebuild native transfers from call traces must count self-destruct beneficiaries.
+- A deposit cannot call a contract on Celo. A follow-up call needs its own message, which runs even if the CELO transfer failed.
+- No address aliasing: `from` is the L1 caller, and `to` is used exactly as given. A contract wallet must pass an address it controls on Celo.
+- The depositor pays for the Celo side on Ethereum: `OptimismPortal2` burns L1 gas in proportion to the deposit's L2 gas limit, which grows with `_minGasLimit`. The recipient pays nothing on Celo, and there is no bridge fee.
+
+If `finalizeDeposit` fails, the deposit transaction on Celo still succeeds. `L2CrossDomainMessenger` records the message as failed and emits `FailedRelayedMessage`, so a successful deposit transaction does not prove that the CELO arrived; look for `ERC20BridgeFinalized` or `RelayedMessage`. Anyone can replay a failed message by calling `L2CrossDomainMessenger.relayMessage(nonce, CeloGasBridgeL1, CeloGasBridgeL2, 0, minGasLimit, message)` with no value and more gas, taking the values from the `SentMessage` event on Ethereum. A replay succeeds once the cause is gone:
+
+| Cause | Error from `finalizeDeposit` | Replay |
+| --- | --- | --- |
+| Too little gas | None, the call runs out of gas | Succeeds with more gas |
+| The reserve holds less than the amount | `NativeAssetLiquidity_InsufficientBalance()` (`0x7b7f21e9`) | Succeeds once the reserve is large enough |
+| `CeloGasBridgeL2` is not a minter | `LiquidityController_Unauthorized()` (`0x5fbc4ede`) | Succeeds once it is authorized again |
+| `to` is `CeloGasBridgeL2` or `L2CrossDomainMessenger` | `CeloGasBridgeL2_InvalidRecipient()` (`0x3703d38d`) | Always fails. The CELO is lost; see [Recipient rules](#recipient-rules) |
+
+### Withdrawal flow
+
+A withdrawal still takes three steps: start on Celo, prove on Ethereum and finalize on Ethereum. Only the first step is new.
+
+```mermaid
+sequenceDiagram
+  actor U as Withdrawer (Celo)
+  participant B2 as CeloGasBridgeL2
+  participant LC as LiquidityController
+  participant R as NativeAssetLiquidity
+  participant M2 as L2CrossDomainMessenger
+  participant P as OptimismPortal2
+  participant M1 as L1CrossDomainMessenger
+  participant B1 as CeloGasBridgeL1
+  actor To as Recipient (Ethereum)
+  U->>B2: withdraw(to, amount, minGasLimit, extraData), value = amount
+  B2->>LC: burn(), value = amount
+  LC->>R: deposit(), value = amount
+  Note over B2: ERC20BridgeInitiated
+  B2->>M2: sendMessage(finalizeWithdrawal, minGasLimit)
+  Note over U,P: a dispute game covers the L2 block
+  U->>P: proveWithdrawalTransaction
+  Note over U,P: proof maturity delay
+  U->>P: finalizeWithdrawalTransaction
+  P->>M1: relayMessage
+  M1->>B1: finalizeWithdrawal(from, to, amount, extraData)
+  B1->>To: L1 CELO transfer from the escrow
+  Note over B1: ERC20BridgeFinalized
+```
+
+1. The withdrawer calls `CeloGasBridgeL2.withdraw` with `msg.value` equal to `_amount`. The bridge passes the CELO to `LiquidityController.burn()`, which moves it into `NativeAssetLiquidity`. The bridge emits `ERC20BridgeInitiated` and sends `finalizeWithdrawal(from, to, amount, extraData)` to `CeloGasBridgeL1` through `L2CrossDomainMessenger`.
+2. Anyone proves the withdrawal on `OptimismPortal2` once a dispute game covers the L2 block. The portal stores each proof under the account that submitted it.
+3. Once the proof is older than the proof maturity delay and the dispute game is resolved and past its finality delay, anyone finalizes it on `OptimismPortal2`. The account that submitted the proof calls `finalizeWithdrawalTransaction(_tx)`. Any other account calls `finalizeWithdrawalTransactionExternalProof(_tx, prover)`, because `finalizeWithdrawalTransaction` only accepts the caller's own proof and otherwise reverts with `OptimismPortal_Unproven()` (`0xcca6afda`). The portal calls `L1CrossDomainMessenger.relayMessage`, which calls `CeloGasBridgeL1.finalizeWithdrawal`. The bridge takes the amount off the escrow, transfers L1 CELO to `to` and emits `ERC20BridgeFinalized`.
+
+`OptimismPortal2.proofMaturityDelaySeconds()` and `disputeGameFinalityDelaySeconds()` return the two delays. Before Kulfi, the portals on Ethereum mainnet (1) and Ethereum Sepolia (11155111) return 604800 (7 days) and 302400 (3.5 days). The upgraded `OptimismPortal2` and `AnchorStateRegistry` implementations set their own values, which are TBD.
+
+Contracts can call `withdraw`. `from` is `msg.sender`, with no aliasing. The only thing that happens at `to` on Ethereum is the ERC-20 transfer. `_extraData` is not delivered to `to`: it travels in the message and appears in both bridge events.
+
+To get a withdrawal's `gasLimit`, call `L2CrossDomainMessenger.baseGas(message, minGasLimit)`. Part of the result grows with the length of `message`, the ABI-encoded `finalizeWithdrawal(from, to, amount, extraData)` call. ABI encoding pads `_extraData` to whole 32-byte words, and each word adds at least 512 gas: 1 to 32 bytes of `_extraData` add 512 gas, 33 to 64 bytes add 1,024. Very long messages hit a calldata gas floor in `baseGas`, where each byte of `message` costs 40 gas instead of 16. Until activation, `L2CrossDomainMessenger` runs its legacy implementation, which budgets less gas for the relay on Ethereum (see [L2 changes](#l2-changes)), so call `baseGas` after activation for the value withdrawals use.
+
+The withdrawal message that relayers prove and finalize has a new shape:
+
+| Field | Legacy CELO withdrawal | CGT v2 CELO withdrawal |
+| --- | --- | --- |
+| `sender` | The withdrawer | `L2CrossDomainMessenger` (`0x4200000000000000000000000000000000000007` on Celo mainnet (42220) and Celo Sepolia (11142220)) |
+| `target` | The recipient | `L1CrossDomainMessenger` |
+| `value` | The CELO amount | `0`, the amount is inside `data` |
+| `gasLimit` | Set by the withdrawer | `baseGas(message, minGasLimit)`, set by `L2CrossDomainMessenger` |
+| `data` | Optional calldata for the recipient | `relayMessage(nonce, CeloGasBridgeL2, CeloGasBridgeL1, 0, minGasLimit, message)`, where `message` is `finalizeWithdrawal(from, to, amount, extraData)` |
+
+This is the same shape as every `L2StandardBridge` withdrawal. Tools that read the withdrawal from the `MessagePassed` event and prove it against `L2ToL1MessagePasser` storage, such as viem's `getWithdrawals`, `waitToProve` and `buildProveWithdrawal`, work without changes. For a CGT v2 CELO withdrawal, `WithdrawalProven` names the two messengers as `from` and `to`, not the withdrawer and the recipient.
+
+If the call from `OptimismPortal2` into `L1CrossDomainMessenger` fails, which in practice means the messenger ran out of gas before it recorded the message, the portal reverts the whole finalize transaction with `OptimismPortal_L1CDMCallFailed()` (`0x979d93bf`). The withdrawal stays unfinalized and can be finalized again with more gas. A finalize transaction with too little gas to start that call reverts earlier with `SafeCall: Not enough gas`. Both apply to every withdrawal sent by `L2CrossDomainMessenger`.
+
+If `CeloGasBridgeL1.finalizeWithdrawal` itself fails, `L1CrossDomainMessenger` records the message as failed and returns normally. The portal marks the withdrawal finalized and emits `WithdrawalFinalized(withdrawalHash, true)`, but no CELO is paid. Check for `FailedRelayedMessage`, `L1CrossDomainMessenger.failedMessages(msgHash)` or a missing `ERC20BridgeFinalized`. Anyone can replay the message while the system is unpaused by calling `L1CrossDomainMessenger.relayMessage(nonce, CeloGasBridgeL2, CeloGasBridgeL1, 0, minGasLimit, message)` with no value. The arguments come from the `SentMessage` event on Celo or from the `data` of `MessagePassed`. A replay needs about `minGasLimit × 64/63 + 190,000` gas at the messenger's gas check; with less it records another failure without reverting. A withdrawal to `CeloGasBridgeL1` or `L1CrossDomainMessenger` fails on every replay; see [Recipient rules](#recipient-rules).
+
+`OptimismPortal2.checkWithdrawal` does not apply the custom gas token value rule. Status helpers built on it, such as viem's `getWithdrawalStatus`, can show a legacy CELO withdrawal as ready to prove or finalize when the call will revert with `OptimismPortal_NotAllowedOnCGTMode()`.
+
+### Interface reference
+
+#### CeloGasBridgeL1
+
+`CeloGasBridgeL1` runs on Ethereum mainnet (1) for Celo mainnet and on Ethereum Sepolia (11155111) for Celo Sepolia. Its addresses are TBD.
+
+```solidity
+// Deposit L1 CELO to Celo. Approve CeloGasBridgeL1 on L1 CELO first. Selector 0xd7ca5001.
+function deposit(address _to, uint256 _amount, uint32 _minGasLimit, bytes calldata _extraData) external;
+
+// Called through L1CrossDomainMessenger by CeloGasBridgeL2 only. Selector 0x5c4e23b4.
+function finalizeWithdrawal(address _from, address _to, uint256 _amount, bytes calldata _extraData) external;
+
+// Views
+function celoTokenL1() external view returns (address);     // L1 CELO
+function systemConfig() external view returns (address);    // SystemConfig
+function messenger() external view returns (address);       // L1CrossDomainMessenger
+function otherBridge() external view returns (address);     // CeloGasBridgeL2
+function paused() external view returns (bool);             // SystemConfig.paused()
+function escrowSeeded() external view returns (bool);       // true from the upgrade transaction on
+function migratedAmount() external view returns (uint256);  // L1 CELO moved from OptimismPortal2 at the upgrade
+function deposits(address _localToken, address _remoteToken) external view returns (uint256);
+// The tracked escrow is deposits(celoTokenL1, address(0)).
+
+// SystemConfig owner only, after the escrow is seeded, while paused. Selector 0xc9bc613e.
+function requestCgtV2Retry(bytes32 _bundleHash) external;
+```
+
+The `deposits` key is `address(0)`, so `deposits(celoTokenL1, <the CELO ERC-20 on Celo>)` returns 0.
+
+| `deposit` parameter | Rule |
+| --- | --- |
+| `_to` | Recipient on Celo. Not zero, `CeloGasBridgeL1` or `L1CrossDomainMessenger`, which `deposit` rejects. Never `CeloGasBridgeL2` or `L2CrossDomainMessenger`: `deposit` accepts them, but the CELO is lost. See [Recipient rules](#recipient-rules) |
+| `_amount` | L1 CELO in wei (18 decimals), greater than 0. The caller must have approved `CeloGasBridgeL1` for at least this amount on L1 CELO |
+| `_minGasLimit` | Minimum gas that `L2CrossDomainMessenger` guarantees to `finalizeDeposit` on Celo. Recommended: `200000`. `finalizeDeposit` uses about 141,000 gas for a new recipient and 116,000 for an existing account, with empty `_extraData`. A higher value costs more on Ethereum |
+| `_extraData` | Free-form bytes, carried in the message and emitted in both bridge events. Not delivered to the recipient. Use `0x` if unused. At most 119,552 bytes, or `deposit` reverts with `OptimismPortal_CalldataTooLarge()` |
+
+`deposit` reverts with these errors, checked in this order:
+
+| Error | Selector | When |
+| --- | --- | --- |
+| `CeloGasBridgeL1_NotActivated()` | `0x71a20ddc` | Before the upgrade transaction has seeded the escrow |
+| `CeloGasBridgeL1_Paused()` | `0x43ffa90a` | `SystemConfig.paused()` is `true` |
+| `CeloGasBridgeL1_NotCgtMode()` | `0x19502a43` | The `CUSTOM_GAS_TOKEN` feature in `SystemConfig` is off. Not expected on Celo |
+| `CeloGasBridgeL1_ZeroRecipient()` | `0xea86c6d1` | `_to` is zero |
+| `CeloGasBridgeL1_InvalidRecipient()` | `0x69f67d7f` | `_to` is `CeloGasBridgeL1` or `L1CrossDomainMessenger` |
+| `CeloGasBridgeL1_ZeroAmount()` | `0x10906cb6` | `_amount` is 0 |
+| `ERC20: insufficient allowance` (`Error(string)`) | `0x08c379a0` | L1 CELO allowance for `CeloGasBridgeL1` is too low |
+| `ERC20: transfer amount exceeds balance` (`Error(string)`) | `0x08c379a0` | The depositor holds less L1 CELO than `_amount` |
+| `OptimismPortal_CalldataTooLarge()` | `0x5aa3bac9` | `_extraData` is longer than 119,552 bytes, which makes the `relayMessage` call that `L1CrossDomainMessenger` passes to `OptimismPortal2.depositTransaction` larger than 120,000 bytes |
+| `OutOfGas()` | `0x77ebef4d` | The deposit's L2 gas limit, together with earlier deposits in the same Ethereum block, exceeds the portal's L2 gas budget per block (`maxResourceLimit` in `SystemConfig.resourceConfig()`) |
+
+Other entry points:
+
+- `finalizeWithdrawal` checks for a pause (`CeloGasBridgeL1_Paused()`), a zero recipient (`CeloGasBridgeL1_ZeroRecipient()`) and an invalid recipient (`CeloGasBridgeL1_InvalidRecipient()`). Through `L1CrossDomainMessenger`, only `CeloGasBridgeL1_InvalidRecipient()` or running out of gas can occur: `OptimismPortal2` and the messenger check the pause first, and `withdraw` already rejects a zero recipient. The messenger catches the failure and records a failed message.
+- `requestCgtV2Retry` reverts with `CeloGasBridgeL1_UnauthorizedRetry()` (`0x12d022b7`) for any caller other than the `SystemConfig` owner, `CeloGasBridgeL1_NotActivated()` before the escrow is seeded, and `CeloGasBridgeL1_NotPaused()` (`0x74367003`) while unpaused.
+- `seedEscrow(uint256)` runs once, during the upgrade transaction. It reverts with `CeloGasBridgeL1_UnauthorizedSeeder()` (`0x80191b7d`) for any caller other than `OptimismPortal2`, `CeloGasBridgeL1_EscrowAlreadySeeded()` (`0xb0bc59e5`) on a second call, and `CeloGasBridgeL1_NotPaused()` while unpaused.
+- The inherited `bridgeERC20`, `bridgeERC20To` and `bridgeETHTo`, `bridgeETH` called from an EOA, and plain ETH transfers revert with `CeloGasBridgeL1_Disabled()` (`0x0bc4f4e8`). `bridgeETH` called from a contract reverts with `StandardBridge: function can only be called from an EOA`. `finalizeBridgeETH` and `finalizeBridgeERC20` revert with `StandardBridge: function can only be called from the other bridge`. ETH sent with a `deposit` call reverts with no data, because `deposit` is not payable.
+
+#### CeloGasBridgeL2
+
+`CeloGasBridgeL2` is the predeploy at `0x42000000000000000000000000000000000007ef` on Celo mainnet (42220) and Celo Sepolia (11142220).
+
+```solidity
+// Withdraw native CELO to Ethereum. Send exactly _amount as msg.value. Selector 0x32b7006d.
+function withdraw(address _to, uint256 _amount, uint32 _minGasLimit, bytes calldata _extraData) external payable;
+
+// Called through L2CrossDomainMessenger by CeloGasBridgeL1 only. Selector 0x6ef6d626.
+function finalizeDeposit(address _from, address _to, uint256 _amount, bytes calldata _extraData) external;
+
+// Views
+function celoTokenL1() external view returns (address);  // L1 CELO on the paired L1, emitted as remoteToken
+function messenger() external view returns (address);    // L2CrossDomainMessenger
+function otherBridge() external view returns (address);  // CeloGasBridgeL1
+function paused() external pure returns (bool);          // always false
+```
+
+<Warning>
+`CeloGasBridgeL2.withdraw` has the same selector, `0x32b7006d`, as `L2StandardBridge.withdraw(address _l2Token, uint256 _amount, uint32 _minGasLimit, bytes _extraData)`, but its first argument is the recipient on Ethereum, not a token. Code or ABIs reused from `L2StandardBridge` send the CELO to the token address. The OP Stack call for a native withdrawal, `withdraw(0xDeadDeAddeAddEAddeadDEaDDEAdDeaDDeAD0000, amount, …)`, pays the L1 CELO to `0xDeadDeAddeAddEAddeadDEaDDEAdDeaDDeAD0000` on Ethereum mainnet (1) or Ethereum Sepolia (11155111), where nobody can move it.
+</Warning>
+
+| `withdraw` parameter | Rule |
+| --- | --- |
+| `_to` | Recipient on Ethereum. Not zero. Never `CeloGasBridgeL1` or `L1CrossDomainMessenger`: `withdraw` accepts them, but the CELO is lost. See [Recipient rules](#recipient-rules) |
+| `_amount` | Native CELO in wei (18 decimals), greater than 0 and equal to `msg.value` |
+| `_minGasLimit` | Minimum gas that `L1CrossDomainMessenger` guarantees to `finalizeWithdrawal` on Ethereum. A recommended value is TBD: it has not been measured against a deployed `CeloGasBridgeL1` |
+| `_extraData` | Free-form bytes, carried in the message and emitted in both bridge events. Not delivered to the recipient. Raises the withdrawal's `gasLimit`; call `L2CrossDomainMessenger.baseGas(message, minGasLimit)` for the value. See [Withdrawal flow](#withdrawal-flow) |
+
+`withdraw` reverts with:
+
+| Error | Selector | When |
+| --- | --- | --- |
+| `Proxy: implementation not initialized` (`Error(string)`) | `0x08c379a0` | Before activation, while the predeploy is a proxy with no implementation |
+| `CeloGasBridgeL2_NotCgtMode()` | `0xa138998c` | `L1Block.isCustomGasToken()` is `false`. Activation installs the bridge and sets the flag in the same block before any user transaction, so callers see the proxy error instead |
+| `CeloGasBridgeL2_ZeroRecipient()` | `0x5da1ad80` | `_to` is zero |
+| `CeloGasBridgeL2_InvalidRecipient()` | `0x3703d38d` | `_to` is `CeloGasBridgeL2` or `L2CrossDomainMessenger`. This only catches the L2 bridge or messenger pasted as an Ethereum recipient. `withdraw` does not reject `CeloGasBridgeL1` or `L1CrossDomainMessenger`; see [Recipient rules](#recipient-rules) |
+| `CeloGasBridgeL2_ZeroAmount()` | `0x08396e3e` | `_amount` is 0 |
+| `CeloGasBridgeL2_ValueMismatch()` | `0x25e458e2` | `msg.value` is not `_amount` |
+| `LiquidityController_Unauthorized()` | `0x5fbc4ede` | `CeloGasBridgeL2` is not an authorized `LiquidityController` minter |
+
+Other entry points:
+
+- `finalizeDeposit` reverts with `CeloGasBridgeL2_ZeroRecipient()`, `CeloGasBridgeL2_InvalidRecipient()` (`to` is `CeloGasBridgeL2` or `L2CrossDomainMessenger`), `LiquidityController_Unauthorized()` or `NativeAssetLiquidity_InsufficientBalance()` (`0x7b7f21e9`). `L2CrossDomainMessenger` catches these and records a failed message.
+- The inherited `bridgeERC20`, `bridgeERC20To` and `bridgeETHTo`, `bridgeETH` called from an EOA, and plain CELO transfers with empty calldata revert with `CeloGasBridgeL2_Disabled()` (`0x17a8a0c9`). `bridgeETH` called from a contract reverts with `StandardBridge: function can only be called from an EOA`. CELO sent with an unknown selector reverts with no data.
+
+#### OptimismPortal2
+
+`proveWithdrawalTransaction`, `finalizeWithdrawalTransaction` and `finalizeWithdrawalTransactionExternalProof` keep their signatures. Their behaviour changes:
+
+- In custom gas token mode they reject any withdrawal with `value > 0`, which is every legacy CELO withdrawal. Legacy withdrawals with no value, such as messenger messages and other ERC-20 withdrawals, can still be proven and finalized. The pause check runs first, so while the system is paused every withdrawal gets `OptimismPortal_CallPaused()`.
+- Finalizing a withdrawal sent by `L2CrossDomainMessenger` reverts with `OptimismPortal_L1CDMCallFailed()` when the call into `L1CrossDomainMessenger` fails; see [Withdrawal flow](#withdrawal-flow).
+
+The portal no longer holds or pulls L1 CELO. `depositERC20Transaction` and `balance()` are removed. `depositTransaction` reverts when it receives ETH, and so does a plain ETH transfer to the portal. Its `_value` argument is still accepted: it moves native CELO that the sender (aliased if it is a contract) already holds on Celo. No deposit through the upgraded portal can mint CELO.
+
+<Warning>
+The legacy `OptimismPortal2` refused withdrawals that call the L1 CELO token, because it held L1 CELO and pulled it from depositors. The upgraded portal executes them. An L1 CELO allowance left on `OptimismPortal2` from legacy deposits can then be spent by anyone who sends a withdrawal with no value that calls `transferFrom` on L1 CELO, and L1 CELO sent to `OptimismPortal2` after the upgrade can be taken the same way. Revoke L1 CELO allowances to `OptimismPortal2`.
+</Warning>
+
+| Error | Selector | When | What to do |
+| --- | --- | --- | --- |
+| `OptimismPortal_CallPaused()` | `0xb9c3c2ef` | Proving or finalizing while the system is paused | Retry after the unpause |
+| `OptimismPortal_NotAllowedOnCGTMode()` | `0xbd58e0a2` | Proving or finalizing a withdrawal with `value > 0`, or sending ETH to `depositTransaction` or the portal | For a withdrawal, stop retrying: it can never succeed. For a deposit, send no ETH |
+| `OptimismPortal_L1CDMCallFailed()` | `0x979d93bf` | Finalizing a withdrawal from `L2CrossDomainMessenger` whose call into `L1CrossDomainMessenger` failed, usually from too little gas. The withdrawal stays unfinalized | Retry with more gas. This helps only when gas caused the failure |
+| `SafeCall: Not enough gas` (`Error(string)`) | `0x08c379a0` | The finalize transaction has too little gas to start the call into `L1CrossDomainMessenger` | Retry with more gas |
+
+#### Removed and changed functions
+
+| Call | Before Kulfi | After Kulfi | Use instead |
+| --- | --- | --- | --- |
+| `OptimismPortal2.depositERC20Transaction(...)` | Legacy CELO deposit | Removed. Reverts with no data | `CeloGasBridgeL1.deposit` |
+| `OptimismPortal2.balance()` | L1 CELO tracked by the portal | Removed | `CeloGasBridgeL1.deposits(celoTokenL1, address(0))` |
+| `OptimismPortal2.depositTransaction` with ETH | Reverts with `OptimismPortal_NoValue()` (`0x30144554`) | Reverts with `OptimismPortal_NotAllowedOnCGTMode()` (`0xbd58e0a2`) | Send no ETH |
+| `L1CrossDomainMessenger.sendMessage` with ETH | Reverts with `CrossDomainMessenger: cannot send value with custom gas token` | Reverts with `OptimismPortal_NotAllowedOnCGTMode()` | Send no ETH |
+| `OptimismPortal2` prove or finalize with `value > 0` | Legacy CELO withdrawal | Reverts with `OptimismPortal_NotAllowedOnCGTMode()` | `CeloGasBridgeL2.withdraw` |
+| `L2ToL1MessagePasser.initiateWithdrawal` with value, or CELO sent to `L2ToL1MessagePasser` | Starts a legacy CELO withdrawal | Reverts with `L2ToL1MessagePasserCGT_NotAllowedOnCGTMode()` (`0xcdfaa111`) | `CeloGasBridgeL2.withdraw` |
+| `L2CrossDomainMessenger.sendMessage` with value, `L2StandardBridge.bridgeETH` or `bridgeETHTo`, or `L2StandardBridge.withdraw` or `withdrawTo` with token `0xDeadDeAddeAddEAddeadDEaDDEAdDeaDDeAD0000` (native CELO) | Accepted on Celo, but never paid out on Ethereum: the legacy `L1CrossDomainMessenger` rejects the relay | Reverts | `CeloGasBridgeL2.withdraw` |
+| `L2StandardBridge.withdraw` or `withdrawTo`, any other token | Works | Reverts with `L1BlockCGT: deprecated` | `L2StandardBridge.bridgeERC20` or `bridgeERC20To` |
+| `SystemConfig.gasPayingToken()`, `gasPayingTokenName()`, `gasPayingTokenSymbol()` | Return L1 CELO, its decimals, name and symbol | Removed | `CeloGasBridgeL1.celoTokenL1()` |
+| `L1Block.gasPayingToken()` on Celo | Returns the ETH placeholder | Reverts with `L1BlockCGT: deprecated` | The CELO ERC-20 on Celo for the token, `L1Block.isCustomGasToken()` for the mode |
+
+#### Detect that CGT v2 is live
+
+`SystemConfig.isCustomGasToken()` cannot tell the two designs apart: it returns `true` before and after the upgrade.
+
+| Check | Chain | Before the upgrade transaction | After it |
+| --- | --- | --- | --- |
+| `SystemConfig.isFeatureEnabled(0x435553544f4d5f4741535f544f4b454e00000000000000000000000000000000)`, the `bytes32` of `CUSTOM_GAS_TOKEN` | Ethereum | `false` | `true` |
+| `CeloGasBridgeL1.escrowSeeded()` | Ethereum | `false` | `true`, also while paused and if L2 activation failed |
+| `CeloGasBridgeL1.paused()` | Ethereum | Mirrors `SystemConfig.paused()` | `true` until the unpause, and during any later pause |
+| `L1Block.isCustomGasToken()` at `0x4200000000000000000000000000000000000015` on Celo mainnet (42220) and Celo Sepolia (11142220) | Celo | `false` | `true` from the activation block on |
+
+CELO deposits and withdrawal proofs work when `escrowSeeded()` is `true` and `paused()` is `false`. `L1Block.isCustomGasToken()` returning `true` means CGT v2 withdrawals can start on Celo, not that the L1 side is unpaused.
+
+### Recipient rules
+
+Each bridge checks `_to` against its own address and its own chain's messenger, both when a transfer starts and when it pays out. On the sending side, that compares a recipient on the other chain with addresses on this chain, so it only catches someone who pastes the wrong chain's bridge or messenger. It does not catch the recipients that lose funds:
+
+| `_to` | Deposit, `CeloGasBridgeL1.deposit` | Withdrawal, `CeloGasBridgeL2.withdraw` |
+| --- | --- | --- |
+| Zero address | Reverts with `CeloGasBridgeL1_ZeroRecipient()` | Reverts with `CeloGasBridgeL2_ZeroRecipient()` |
+| `CeloGasBridgeL1` or `L1CrossDomainMessenger` | Reverts with `CeloGasBridgeL1_InvalidRecipient()` | Accepted on Celo, and the CELO moves into the reserve. `finalizeWithdrawal` on Ethereum reverts with `CeloGasBridgeL1_InvalidRecipient()` on every attempt. The CELO is lost |
+| `CeloGasBridgeL2` (`0x42000000000000000000000000000000000007ef`) or `L2CrossDomainMessenger` (`0x4200000000000000000000000000000000000007`), on Celo mainnet (42220) and Celo Sepolia (11142220) | Accepted on Ethereum, and the L1 CELO moves into the escrow. `finalizeDeposit` on Celo reverts with `CeloGasBridgeL2_InvalidRecipient()` on every replay. The CELO is lost | Reverts with `CeloGasBridgeL2_InvalidRecipient()` |
+| Any other address | Credited with native CELO. No code runs | Paid L1 CELO by ERC-20 transfer |
+
+The check mirrors upstream `StandardBridge`, whose `finalizeBridgeETH` refuses to pay the bridge or the messenger on the receiving chain, and whose documentation notes that ETH sent to the other bridge is locked because finalization reverts. Neither CELO bridge has a refund or rescue function, so only a contract upgrade could recover CELO sent to one of these addresses. Any other address is credited without checks, including contracts that cannot move CELO on. Anyone can take L1 CELO paid to `OptimismPortal2`; see [OptimismPortal2](#optimismportal2).
+
+### Events and indexing
+
+#### Bridge events
+
+Both bridges emit the standard OP Stack bridge events, with the same signatures and topics as upstream. These are the events that carry CELO amounts.
+
+```solidity
+event ERC20BridgeInitiated(address indexed localToken, address indexed remoteToken, address indexed from, address to, uint256 amount, bytes extraData);
+event ERC20BridgeFinalized(address indexed localToken, address indexed remoteToken, address indexed from, address to, uint256 amount, bytes extraData);
+```
+
+| Event | `topic0` |
+| --- | --- |
+| `ERC20BridgeInitiated` | `0x7ff126db8024424bbfd9826e8ab82ff59136289ea440b04b39a0df1b03b9cabf` |
+| `ERC20BridgeFinalized` | `0xd59c65b35445225835c83f50b6ede06a7be047d22e357073e250d9af537518cd` |
+
+Only `localToken`, `remoteToken` and `from` are indexed. To filter by recipient, decode `to` from the data.
+
+`localToken` is CELO on the emitting chain and `remoteToken` is CELO on the other chain:
+
+| Leg | Emitted by | `localToken` | `remoteToken` |
+| --- | --- | --- | --- |
+| Deposit started | `CeloGasBridgeL1` | L1 CELO | CELO ERC-20 on Celo |
+| Deposit finalized | `CeloGasBridgeL2` | CELO ERC-20 on Celo | L1 CELO |
+| Withdrawal started | `CeloGasBridgeL2` | CELO ERC-20 on Celo | L1 CELO |
+| Withdrawal finalized | `CeloGasBridgeL1` | L1 CELO | CELO ERC-20 on Celo |
+
+L1 CELO is the address that `celoTokenL1()` returns, `CeloTokenProxy` on the [L1 contracts](/build/tools/contracts/l1-contracts) page. The CELO ERC-20 on Celo is the `GoldToken` contract, `0x471EcE3750Da237f93B8E339c536989b8978a438` on Celo mainnet (42220) and Celo Sepolia (11142220), 18 decimals, a constant in both bridges.
+
+Filter by emitter address, not only by `topic0` and token. `L1StandardBridge` and `L2StandardBridge` emit the same two events, and `L1StandardBridge` still bridges L1 CELO as an ordinary ERC-20 to an `OptimismMintableERC20` on Celo, which emits `localToken` = L1 CELO from a different contract.
+
+The CELO bridges never emit `ETHBridgeInitiated` or `ETHBridgeFinalized`: their ABIs declare them, but every path that would emit them reverts. They also never emit the legacy `L1StandardBridge` and `L2StandardBridge` events `ETHDepositInitiated`, `ERC20DepositInitiated`, `ETHWithdrawalFinalized`, `ERC20WithdrawalFinalized`, `WithdrawalInitiated` or `DepositFinalized`. `CeloGasBridgeL1` also emits `EscrowSeeded`, once at the upgrade, and `CgtV2RetryRequested`.
+
+#### Event trail
+
+A CGT v2 transfer still travels through the messengers and the portal, so their events also appear. Use them to track progress and the bridge events for amounts. Events are listed in the order they are emitted.
+
+Deposit:
+
+| Transaction | Emitted by | Event |
+| --- | --- | --- |
+| Ethereum: `deposit` | L1 CELO | `Approval(depositor, CeloGasBridgeL1, remaining allowance)`, unless the allowance is unlimited |
+| | L1 CELO | `Transfer(depositor, CeloGasBridgeL1, amount)` |
+| | `CeloGasBridgeL1` | `ERC20BridgeInitiated` |
+| | `OptimismPortal2` | `TransactionDeposited`, from the aliased `L1CrossDomainMessenger` to `L2CrossDomainMessenger`, with mint 0 and value 0 |
+| | `L1CrossDomainMessenger` | `SentMessage`, `SentMessageExtension1` |
+| Celo: deposit transaction | `NativeAssetLiquidity` | `LiquidityWithdrawn(LiquidityController, amount)` |
+| | `LiquidityController` | `LiquidityMinted(CeloGasBridgeL2, to, amount)` |
+| | `CeloGasBridgeL2` | `ERC20BridgeFinalized` |
+| | `L2CrossDomainMessenger` | `RelayedMessage(msgHash)` |
+
+Withdrawal:
+
+| Transaction | Emitted by | Event |
+| --- | --- | --- |
+| Celo: `withdraw` | `NativeAssetLiquidity` | `LiquidityDeposited(LiquidityController, amount)` |
+| | `LiquidityController` | `LiquidityBurned(CeloGasBridgeL2, amount)` |
+| | `CeloGasBridgeL2` | `ERC20BridgeInitiated` |
+| | `L2ToL1MessagePasser` | `MessagePassed`, with value 0 and the `withdrawalHash` in its data |
+| | `L2CrossDomainMessenger` | `SentMessage`, `SentMessageExtension1` |
+| Ethereum: prove | `OptimismPortal2` | `WithdrawalProven`, `WithdrawalProvenExtension1` |
+| Ethereum: finalize | L1 CELO | `Transfer(CeloGasBridgeL1, recipient, amount)` |
+| | `CeloGasBridgeL1` | `ERC20BridgeFinalized` |
+| | `L1CrossDomainMessenger` | `RelayedMessage(msgHash)` |
+| | `OptimismPortal2` | `WithdrawalFinalized(withdrawalHash, true)` |
+
+For a CGT v2 CELO withdrawal, `WithdrawalFinalized` always has `success` = `true`, because a failed messenger call reverts the whole transaction.
+
+When the bridge step fails, the failed transaction contains only `FailedRelayedMessage(msgHash)` from the messenger, plus `WithdrawalFinalized` on Ethereum. The token, liquidity and bridge events appear later in the replay transaction, a direct call to `relayMessage` on the messenger, together with `RelayedMessage(msgHash)`. A replay on Ethereum emits no portal event.
+
+Topics of the Celo-specific events:
+
+| Event | Emitted by | `topic0` |
+| --- | --- | --- |
+| `LiquidityWithdrawn(address indexed caller, uint256 value)` | `NativeAssetLiquidity` | `0xb1cce8684b4ffa8667b4577654e61ee3480d661ee9c27522ac80e211f6bd4d25` |
+| `LiquidityDeposited(address indexed caller, uint256 value)` | `NativeAssetLiquidity` | `0x7ff07ce9a287649537e4b012e45cf012d90228b12e2b56bb03515a6b5436fcdf` |
+| `LiquidityMinted(address indexed minter, address indexed to, uint256 amount)` | `LiquidityController` | `0xec89d80a36947288037745287dde87d62cd8c141d5323130b3d26d97d84004c7` |
+| `LiquidityBurned(address indexed minter, uint256 amount)` | `LiquidityController` | `0x875e07afd7ce17c6531b1a6b7b34829dcd8b7e6639448afbd6a8e29fa1422b82` |
+| `EscrowSeeded(address indexed portal, uint256 amount)` | `CeloGasBridgeL1` | `0x72912711e0dfcb1e457e32744afaae70f87ec629dbcd99f031d2f993c3a875fe` |
+| `CgtV2RetryRequested(bytes32 indexed bundleHash, uint256 migratedAmount)` | `CeloGasBridgeL1` | `0x6d93e9ece09f410b7248e3842e125e8a651ee10ed28ccb2d1c866d2e9616497c` |
+| `CeloMigrated(address indexed bridge, uint256 amount)` | `OptimismPortal2` proxy, during the upgrade | `0xd689062ba4a6a3e3322abfd94acc9d8705965084bb2698352b610c88ee12601a` |
+| `BalanceMismatch(uint256 expected, uint256 actual)` | `OptimismPortal2` proxy, during the upgrade | `0x6e65ed8418f7db48fabbba6ee08b7eae3865d050db4894ebe6d9293c0abd1ebe` |
+
+#### Link the two legs of a transfer
+
+- Deposits: compute `msgHash = Hashing.hashCrossDomainMessageV1(nonce, sender, target, value, gasLimit, message)` from the `SentMessage(target, sender, message, messageNonce, gasLimit)` and `SentMessageExtension1(sender, value)` events on Ethereum. For a CELO deposit, `sender` is `CeloGasBridgeL1`, `target` is `CeloGasBridgeL2`, `value` is 0 and `gasLimit` is the depositor's `_minGasLimit`. The same hash is the topic of `RelayedMessage` or `FailedRelayedMessage` on Celo.
+- Withdrawals: `withdrawalHash` is in the data of `MessagePassed` on Celo, where it is not indexed, and is the first indexed topic of `WithdrawalProven`, `WithdrawalProvenExtension1` and `WithdrawalFinalized` on Ethereum. Also compute `msgHash` from the `SentMessage` events on Celo to find `RelayedMessage` on Ethereum, which can sit in a later replay transaction that carries no `withdrawalHash`.
+- Simple matching: both legs carry the same `from`, `to`, `amount` and `extraData`, with `localToken` and `remoteToken` swapped. This cannot tell apart two transfers with identical fields, so use the hashes for exact accounting.
+
+#### Migration and activation events
+
+These events come from the upgrade itself. Do not count them as user deposits or withdrawals.
+
+- The L1 upgrade transaction emits `BalanceMismatch` if the portal balance drifted from the signed amount, an L1 CELO `Transfer` of the portal's whole balance from `OptimismPortal2` to `CeloGasBridgeL1`, `EscrowSeeded(portal, amount)` from `CeloGasBridgeL1`, `CeloMigrated(bridge, amount)` from the `OptimismPortal2` proxy, and `FeatureSet` for `CUSTOM_GAS_TOKEN` from `SystemConfig`.
+- The activation block's last transaction, the reserve funding deposit, mints the reserve and emits `LiquidityDeposited(LiquidityController, reserve)` with no `LiquidityBurned` and no `ERC20BridgeInitiated`.
+- Between the L1 upgrade transaction and activation, `MessagePassed` events with `value > 0` can still appear. Those withdrawals never finalize.
+
+## Upgrade timelines
+
+Kulfi activates on Celo Sepolia first, then on mainnet; each network upgrades on its own. Activation follows the L1 upgrade transaction, so there is no activation timestamp. Which Ethereum block includes the transaction depends on network conditions, and activation comes about 15 to 25 minutes after that block; see [Activation](#activation). The L2 activation block number goes in the table once activation is confirmed.
+
+| Network      | Target L1 upgrade transaction submission time (UTC) | L2 activation block |
+| ------------ | ---------- | ------------------- |
+| Celo Sepolia | TBD        | TBD                 |
+| Mainnet      | TBD        | TBD                 |
+
+## Resources
+
+| Resource | Link |
+| --- | --- |
+| CGT v2 integration guide with code examples (where it differs from this page, follow this page) | [celo-org/optimism](https://github.com/celo-org/optimism/blob/celo-contracts/v6.0.0/docs/celo/CGT_V2.md) |
+| `CeloGasBridgeL1` source | [celo-org/optimism](https://github.com/celo-org/optimism/blob/celo-contracts/v6.0.0/packages/contracts-bedrock/src/celo/CeloGasBridgeL1.sol) |
+| `CeloGasBridgeL2` source | [celo-org/optimism](https://github.com/celo-org/optimism/blob/celo-contracts/v6.0.0/packages/contracts-bedrock/src/celo/CeloGasBridgeL2.sol) |
+| Bridge interfaces | [ICeloGasBridgeL1](https://github.com/celo-org/optimism/blob/celo-contracts/v6.0.0/packages/contracts-bedrock/interfaces/celo/ICeloGasBridgeL1.sol), [ICeloGasBridgeL2](https://github.com/celo-org/optimism/blob/celo-contracts/v6.0.0/packages/contracts-bedrock/interfaces/celo/ICeloGasBridgeL2.sol) |
+| ABI snapshots (`CeloGasBridgeL2` has none: use `ICeloGasBridgeL2` and the bridge events above) | [CeloGasBridgeL1](https://github.com/celo-org/optimism/blob/celo-contracts/v6.0.0/packages/contracts-bedrock/snapshots/abi/CeloGasBridgeL1.json), [LiquidityController](https://github.com/celo-org/optimism/blob/celo-contracts/v6.0.0/packages/contracts-bedrock/snapshots/abi/LiquidityController.json), [NativeAssetLiquidity](https://github.com/celo-org/optimism/blob/celo-contracts/v6.0.0/packages/contracts-bedrock/snapshots/abi/NativeAssetLiquidity.json) |
+| Reserve and controller source | [NativeAssetLiquidity](https://github.com/celo-org/optimism/blob/celo-contracts/v6.0.0/packages/contracts-bedrock/src/L2/NativeAssetLiquidity.sol), [LiquidityController](https://github.com/celo-org/optimism/blob/celo-contracts/v6.0.0/packages/contracts-bedrock/src/L2/LiquidityController.sol) |
+| CGT v2 contract sources | [OptimismPortal2](https://github.com/celo-org/optimism/blob/celo-contracts/v6.0.0/packages/contracts-bedrock/src/L1/OptimismPortal2.sol), [L2ToL1MessagePasserCGT](https://github.com/celo-org/optimism/blob/celo-contracts/v6.0.0/packages/contracts-bedrock/src/L2/L2ToL1MessagePasserCGT.sol), [L1BlockCGT](https://github.com/celo-org/optimism/blob/celo-contracts/v6.0.0/packages/contracts-bedrock/src/L2/L1BlockCGT.sol), [CeloPredeploys](https://github.com/celo-org/optimism/blob/celo-contracts/v6.0.0/packages/contracts-bedrock/src/celo/CeloPredeploys.sol) |
+| Bridge tests | [CeloGasBridgeL1.t.sol](https://github.com/celo-org/optimism/blob/celo-contracts/v6.0.0/packages/contracts-bedrock/test/celo/CeloGasBridgeL1.t.sol), [CeloGasBridgeL2.t.sol](https://github.com/celo-org/optimism/blob/celo-contracts/v6.0.0/packages/contracts-bedrock/test/celo/CeloGasBridgeL2.t.sol) |
+| Migration scripts | [celo-org/optimism](https://github.com/celo-org/optimism/tree/celo-contracts/v6.0.0/packages/contracts-bedrock/scripts/cgt) |
+
+## Related
+
+- [Kulfi hardfork notice](/operate/notices/kulfi-upgrade) - who must act, what to do and when
+- [L1 contracts](/build/tools/contracts/l1-contracts) - current L1 proxy and implementation addresses
+- [Token duality](/operate/specification/token-duality) - why native CELO and the CELO ERC-20 on Celo keep the same balance
