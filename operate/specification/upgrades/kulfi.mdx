@@ -79,7 +79,7 @@ The upgraded `L2CrossDomainMessenger` (version `2.2.0-celo`) budgets 135,000 gas
 
 The upgrade activates in the first L2 block whose L1 origin is the Ethereum block that holds the `EscrowSeeded` log. Nodes accept only an `EscrowSeeded` emitted by the `CeloGasBridgeL1` address built into their release, with the indexed `portal` equal to `OptimismPortal2`. Because Celo takes finalized Ethereum blocks as L1 origin, activation comes about 15 to 25 minutes after the upgrade transaction. There is no activation timestamp.
 
-The activation block holds no user transactions. It contains, in order:
+The activation block contains only deposit transactions, in this order:
 
 1. The L1-info deposit.
 2. The user deposits of its L1 origin block. They run against the legacy L2 contracts. These include legacy `depositERC20Transaction` deposits that came before the upgrade transaction in the same Ethereum block. They are credited under the legacy rules, and their L1 CELO is part of the amount the upgrade moved into `CeloGasBridgeL1`.
