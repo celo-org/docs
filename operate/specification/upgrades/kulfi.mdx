@@ -20,7 +20,7 @@ Under CGT v2, CELO moves between Ethereum and Celo through a dedicated pair of b
 
 ### L1 contract changes
 
-The guardian pauses the system before the upgrade. `CeloGasBridgeL1` is deployed and initialized ahead of time. The dispute game changes that must come first went through a separate governance transaction, which has already run on both networks. One atomic governance transaction from the L1 `ProxyAdmin` owner then does the rest, in this order:
+The guardian pauses the system before the upgrade. `CeloGasBridgeL1` is deployed and initialized ahead of time, and a separate governance transaction first upgrades the dispute game to its CGT v2 version. One atomic governance transaction from the L1 `ProxyAdmin` owner then does the rest, in this order:
 
 1. Moves all L1 CELO held by `OptimismPortal2` into `CeloGasBridgeL1` and records the amount as the escrow. `CeloGasBridgeL1` emits `EscrowSeeded`, which activates the L2 changes.
 2. Points `SystemConfig` at a `SuperchainConfig` (version 2.4.0 or later, address TBD; not necessarily the `SuperchainConfigProxy` on the L1 contracts page) instead of `CeloSuperchainConfig`.
