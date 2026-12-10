@@ -56,6 +56,23 @@ jobs:
       - name: Check redirects
         run: python3 scripts/check_redirects.py
 
+      # The freshness registry (.github/freshness/pages.yml) names pages by path. Checking
+      # it here makes a PR that moves or deletes a registered page fail now, not in the
+      # next monthly freshness run.
+      - name: Setup Python (for the freshness registry check)
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+
+      - name: Install PyYAML
+        run: python -m pip install "pyyaml==6.0.4"
+
+      - name: Test the freshness registry check
+        run: python -m unittest discover -s .github/freshness -p 'test_*.py'
+
+      - name: Check the freshness registry
+        run: python .github/freshness/check_registry.py
+
       # Mintlify silently drops a block element it does not know (`<Notte>`, `<aside>`) and
       # fails the page on an unknown inline one, but no `mintlify` command reports either, and
       # previews are not available. This applies Mintlify's own rule, using the parser and
