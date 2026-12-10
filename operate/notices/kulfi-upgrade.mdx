@@ -6,10 +6,10 @@ description: What bridges, relayers, indexers, node operators and anyone with a 
 This page is for node operators, bridges, exchanges, relayers, indexers, explorers and other integrators of the native CELO bridge between Ethereum and Celo, and for anyone with a CELO withdrawal from Celo to Ethereum in progress.
 
 <Note>
-Kulfi activates on Celo about 15 to 25 minutes after its L1 governance transaction executes, not at a set timestamp. Dates are TBD.
+Kulfi activates on Celo about 15 to 25 minutes after the L1 upgrade transaction executes, not at a set timestamp. Dates are TBD.
 
-- Celo Sepolia: legacy CELO withdrawal cutoff TBD, pause start and expected length TBD, L1 governance transaction TBD
-- Mainnet: legacy CELO withdrawal cutoff TBD, pause start and expected length TBD, L1 governance transaction TBD
+- Celo Sepolia: start legacy CELO withdrawals before TBD (cutoff), finalize them on Ethereum before TBD (pause start), expected pause length TBD, L1 upgrade transaction TBD
+- Mainnet: start legacy CELO withdrawals before TBD (cutoff), finalize them on Ethereum before TBD (pause start), expected pause length TBD, L1 upgrade transaction TBD
 </Note>
 
 <Warning>
@@ -51,16 +51,16 @@ For the full technical specification, see the [Kulfi upgrade spec](/operate/spec
 | Have a legacy CELO withdrawal to Ethereum in progress | Yes | Finalize it before the pause. See [Transfers in progress](#transfers-in-progress) |
 | Approved `OptimismPortal2` to spend your L1 CELO | Yes | Revoke the allowance before the upgrade, and revoke at once any allowance given to it after the upgrade. See [For bridges and users](#for-bridges-and-users) |
 | Bridge CELO with a bridge app such as Superbridge | Yes | Finalize any legacy withdrawal before the pause. After the upgrade, use the app only once it supports CGT v2, and never approve `OptimismPortal2` on L1 CELO |
-| Build CELO deposits from Ethereum to Celo into an app or service | Yes | Switch to `CeloGasBridgeL1.deposit()` and approve `CeloGasBridgeL1` |
-| Build CELO withdrawals from Celo to Ethereum into an app or service | Yes | Switch to `CeloGasBridgeL2.withdraw()`. Stop starting legacy withdrawals at the cutoff |
+| Build CELO deposits from Ethereum to Celo into an app or service | Yes | Stop legacy deposits at the pause. At the unpause, switch to `CeloGasBridgeL1.deposit()` and approve `CeloGasBridgeL1` |
+| Build CELO withdrawals from Celo to Ethereum into an app or service | Yes | Stop starting legacy withdrawals at the cutoff. At the unpause, switch to `CeloGasBridgeL2.withdraw()` |
 | Deposit or withdraw CELO and call a contract in the same message | Yes | Send the call as a separate message |
 | Withdraw other tokens with `L2StandardBridge.withdraw` or `withdrawTo` | Yes | Switch to `L2StandardBridge.bridgeERC20` or `bridgeERC20To` before activation |
-| Read `SystemConfig.gasPayingToken()` or `L1Block.gasPayingToken()` | Yes | Both stop working. See [Removed and changed functions](/operate/specification/upgrades/kulfi#removed-and-changed-functions) |
+| Read `SystemConfig.gasPayingToken()` or `L1Block.gasPayingToken()` | Yes | Both stop working: `SystemConfig.gasPayingToken()` at the upgrade transaction, `L1Block.gasPayingToken()` at activation. See [Removed and changed functions](/operate/specification/upgrades/kulfi#removed-and-changed-functions) |
 | Prove or finalize withdrawals for users | Yes | See [For relayers and provers](#for-relayers-and-provers) |
 | Index CELO deposits, withdrawals, bridge volume or supply | Yes | See [For indexers and explorers](#for-indexers-and-explorers) |
 | Bridge other ERC-20 tokens with `L1StandardBridge`, or with `L2StandardBridge.bridgeERC20` or `bridgeERC20To` | No | Withdrawals cannot be proven or finalized during the pause |
 | Send messages without value through the cross-domain messengers | No | Messages from Celo to Ethereum cannot be proven or finalized during the pause |
-| Run a Celo node | Yes | Install the Kulfi releases of `op-node` and `op-reth` before the L1 governance transaction. See [For node operators](#for-node-operators) |
+| Run a Celo node | Yes | Install the Kulfi releases of `op-node` and `op-reth` before the L1 upgrade transaction. See [For node operators](#for-node-operators) |
 
 ## Upgrade phases
 
@@ -69,11 +69,11 @@ Each network upgrades on its own, Celo Sepolia first. Each upgrade runs through 
 1. Announcement: Celo publishes the cutoff, pause and upgrade dates on this page, and the `CeloGasBridgeL1` addresses in the [Kulfi spec](/operate/specification/upgrades/kulfi#celogasbridgel1).
 2. Legacy withdrawal cutoff: The last time to start a legacy CELO withdrawal and still prove and finalize it before the pause. Nothing on chain enforces the cutoff: Celo accepts legacy CELO withdrawals until activation, including in the 15 to 25 minutes between the upgrade transaction and activation. One that is not finalized by the pause can never be paid out.
 3. Pause: The guardian pauses the system on Ethereum. Legacy deposits keep working until the upgrade transaction.
-4. Upgrade: An atomic governance transaction on Ethereum moves the L1 CELO from `OptimismPortal2` into `CeloGasBridgeL1`, upgrades the L1 contracts and turns on CGT v2. The system stays paused. See [L1 contract changes](/operate/specification/upgrades/kulfi#l1-contract-changes).
+4. Upgrade: The upgrade transaction, an atomic governance transaction on Ethereum, moves the L1 CELO from `OptimismPortal2` into `CeloGasBridgeL1`, upgrades the L1 contracts and turns on CGT v2. The system stays paused. See [L1 contract changes](/operate/specification/upgrades/kulfi#l1-contract-changes).
 5. Activation: Celo nodes activate CGT v2 on Celo without any further transaction, about 15 to 25 minutes after the upgrade transaction, because Celo follows finalized Ethereum blocks. See [Activation](/operate/specification/upgrades/kulfi#activation).
 6. Unpause: Once the Celo side is checked, the `SystemConfig` owner unpauses the system. CGT v2 is live.
 
-If activation fails, Celo keeps producing blocks under the legacy rules and the system stays paused, so there is no CELO deposit path. A retry needs a new node release and a request on Ethereum; see [Failed activation](/operate/specification/upgrades/kulfi#failed-activation).
+If activation fails, Celo keeps producing blocks under the legacy rules and the system stays paused, so there is no CELO deposit path. A retry needs a request on Ethereum and may first need a new node release; see [Failed activation](/operate/specification/upgrades/kulfi#failed-activation).
 
 ### What works in each phase
 
@@ -121,7 +121,7 @@ Parameter rules, including `_minGasLimit`, are in [CeloGasBridgeL1](/operate/spe
 
 How CGT v2 transfers behave:
 
-- The bridge moves CELO only. A deposit cannot call a contract on Celo, and a withdrawal cannot call the recipient on Ethereum. No code runs at the recipient: on Celo it gets native CELO as a plain balance increase, even if it is a contract, and on Ethereum it gets an ERC-20 transfer. `_extraData` appears in the bridge events but does not reach the recipient.
+- The bridge moves CELO only. A deposit cannot call a contract on Celo, and a withdrawal cannot call the recipient on Ethereum. No code runs at the recipient: on Celo it gets native CELO as a plain balance increase, even if it is a contract, and on Ethereum it gets an ERC-20 transfer. `_extraData` appears in the bridge events but does not reach the recipient, unlike `_data` in the legacy `OptimismPortal2.depositERC20Transaction()` and `L2ToL1MessagePasser.initiateWithdrawal()`.
 - To call a contract as well, send a separate message without value through the cross-domain messenger. Nothing links that message to the transfer, and it can run even if the transfer failed.
 - `_to` is used exactly as given, with no address aliasing. A contract wallet must pass an address it controls on the other chain.
 - Never set `_to` to the other chain's bridge or messenger. A deposit to `CeloGasBridgeL2` or `L2CrossDomainMessenger`, or a withdrawal to `CeloGasBridgeL1` or `L1CrossDomainMessenger`, is accepted when it starts and can never be paid out, so the CELO is lost. See [Recipient rules](/operate/specification/upgrades/kulfi#recipient-rules).
@@ -157,7 +157,7 @@ CELO bridging emits the standard bridge events `ERC20BridgeInitiated` and `ERC20
 - Do not count the upgrade's own events as transfers: the L1 CELO `Transfer` of the portal's whole balance to `CeloGasBridgeL1` in the upgrade transaction, and the `LiquidityDeposited` event of the reserve funding deposit in the activation block. See [Migration and activation events](/operate/specification/upgrades/kulfi#migration-and-activation-events).
 - Keep the legacy parsing for history before the upgrade.
 
-At activation, the `NativeAssetLiquidity` predeploy on Celo receives a reserve of native CELO that backs the L1 CELO already on Ethereum. It pays out deposits from Ethereum and takes back withdrawals to Ethereum. Supply trackers and explorers that sum native balances see it. Leave it out of circulating supply, together with the native CELO that legacy withdrawals left in `L2ToL1MessagePasser`. See [Escrow and reserve](/operate/specification/upgrades/kulfi#escrow-and-reserve) for the addresses and the amount.
+At activation, the `NativeAssetLiquidity` predeploy on Celo receives a reserve of newly minted native CELO that backs the L1 CELO already on Ethereum. It pays out deposits from Ethereum and takes back withdrawals to Ethereum. Supply trackers and explorers that sum native balances see it. Leave it out of circulating supply, together with the native CELO that legacy withdrawals left in `L2ToL1MessagePasser`. See [Escrow and reserve](/operate/specification/upgrades/kulfi#escrow-and-reserve) for the addresses and the amount.
 
 Explorers should also know:
 
@@ -168,9 +168,9 @@ For the full mapping, the order of events in each transfer and the event topics,
 
 ## For node operators
 
-Upgrade both `op-node` and `op-reth` to their Kulfi releases before the L1 governance transaction executes. Both carry each network's `CeloGasBridgeL1` address and activation transactions, and a node without them cannot activate CGT v2. The releases are TBD. For current versions see [Network config](/operate/operators/network-config).
+Upgrade both `op-node` and `op-reth` to their Kulfi releases before the L1 upgrade transaction executes. Both carry each network's `CeloGasBridgeL1` address and activation transactions, and a node without them cannot activate CGT v2. An older `op-node` derives a different block when CGT v2 activates and stops following Celo. The releases are TBD. For current versions see [Network config](/operate/operators/network-config).
 
-If activation fails, a retry needs another release; see [Failed activation](/operate/specification/upgrades/kulfi#failed-activation).
+If activation fails, a retry may need another release, which you must install before the retry request on Ethereum; see [Failed activation](/operate/specification/upgrades/kulfi#failed-activation).
 
 ## Resources
 
