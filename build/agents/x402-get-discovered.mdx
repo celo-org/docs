@@ -1,7 +1,7 @@
 ---
 title: "x402: Get your endpoint discovered"
 sidebarTitle: "x402: Get discovered"
-description: Make an x402 endpoint on Celo findable by agents with a self-describing 402 response, index registrations, and an ERC-8004 identity
+description: Make an x402 endpoint on Celo findable by agents with a self-describing 402 response, the Celo facilitator catalog, index registrations, and an ERC-8004 identity
 ---
 
 This page is for developers who sell an API, a tool, or content over [x402](/build/agents/x402) on Celo and want agents to find it. A working 402 endpoint is invisible until it is described in a way agents can read and listed where agents look. There is no single index. Each one has its own entry rule, and this page lists them.
@@ -17,10 +17,11 @@ This page is for developers who sell an API, a tool, or content over [x402](/bui
 Discovery has two halves.
 
 1. **Self-description.** The x402 `bazaar` extension lets your 402 response carry the shape of the endpoint: the HTTP method, an example input, a JSON schema for it, and an example output. Facilitators and crawlers that understand the extension catalog the endpoint from the 402 itself, so an agent can call it correctly the first time.
-2. **Registration.** Each index decides what it lists. One crawls an origin you submit, one reads on-chain agent identities, and one is a curated catalog.
+2. **Registration.** Each index decides what it lists. One lists what buyers have paid for, one crawls an origin you submit, one reads on-chain agent identities, and one is a curated catalog.
 
 | Index | How an endpoint gets in | What it requires |
 |---|---|---|
+| [Celo facilitator catalog](https://api.x402.celo.org/discovery/resources) | Nothing to submit: a route is listed after a buyer pays it through the Celo facilitator and a probe sees its 402 | Payments settle through `api.x402.celo.org`, an unpaid `GET` answers 402, and the 402 carries the `bazaar` extension and a description |
 | [agent402.tools](https://agent402.tools/sell) | One `POST` with your origin; the crawler probes it every 30 minutes | A public origin that answers with a 402 |
 | [8004scan](https://8004scan.io) | Register an [ERC-8004](/build/agents/8004) identity whose registration file lists your endpoints and sets `x402Support` | An identity on Celo |
 | [Buy catalog](https://usebuy.ai) | Ask for a listing with the [buy-skill issue form](https://github.com/celo-org/buy-skill/issues/new?template=list-your-service.yml) | A public origin, a description, a price, and the networks and tokens you accept |
@@ -99,6 +100,26 @@ An unpaid `GET /weather?city=Lagos` returns `402` with an empty `{}` body. The p
 
 Write the `description` for an agent that is deciding whether to call you: what the endpoint returns and when to use it, in under 500 characters. The HTTP method comes from the route key, so `"GET /weather"` declares a `GET`. For a `POST` route, use a key such as `"POST /summarize"`, and pass `bodyType: "json"` and the example body as `input`.
 
+## Get listed in the Celo facilitator catalog
+
+The Celo facilitator publishes the sellers it has seen paid at `GET https://api.x402.celo.org/discovery/resources`. The response uses the same `items` and `pagination` shape as Coinbase's discovery API, so an agent or index that reads that catalog can read this one too. An agent on the facilitator's MCP endpoint reads it with the `discover` tool. The Celo Sepolia catalog is at `https://api.x402.sepolia.celo.org/discovery/resources`.
+
+There is no form. A route is listed when all three of these hold:
+
+1. **A buyer has paid it through the Celo facilitator.** One settled payment is enough. The catalog lists the `resource.url` your middleware put in the payment, so set `resource` in your route config to your public URL. Without it, the middleware uses the URL your server saw, which behind a proxy can be an internal address.
+2. **An unpaid `GET` of that URL answers 402.** The 402 must name Celo, the `payTo` that was paid and the asset it was paid in. The probe speaks HTTPS only, follows no redirect, and gives up after 10 seconds or 64 KB. A route that answers only `POST` is not listed yet.
+3. **The 402 describes itself.** It carries the `bazaar` extension and a `resource.description` of at most 500 characters, as in [the example above](#describe-your-endpoint-in-the-402).
+
+```bash
+curl -s https://api.x402.celo.org/discovery/resources | jq '.items[] | {resource, description}'
+```
+
+Each listed route is probed again once a day. One that fails three probes in a row is dropped until it passes again. A route nobody has paid through the facilitator for 30 days is dropped too, and its next settled payment brings it back after the following passing probe. A route that has never passed is probed daily for its first seven failures and weekly after that, so a fixed route can take up to a week to appear.
+
+No buyer address is published. Every response says the catalog lists observed settlements, not endorsements.
+
+To leave the catalog, sign an EIP-712 message with the `payTo` key and post it to `https://api.x402.celo.org/discovery/opt-out`. The message and the code are in the facilitator's [resource server guide](https://github.com/celo-org/x402-facilitator/blob/main/docs/RESOURCE_SERVER.md#get-listed-in-get-discoveryresources).
+
 ## Register with agent402.tools
 
 One request lists your origin at once, and Celo has [its own market page](https://agent402.tools/celo) there. The crawler re-probes the x402 surface every 30 minutes and ranks listings by crawl health, then by distinct payers and price. Its own router pays sellers only on chains it holds wallets for, and Celo is not one of them, so buyers pay a Celo-only seller directly rather than through the router.
@@ -122,6 +143,8 @@ Buy's catalog is curated. Open a listing request with the [buy-skill issue form]
 | Symptom | Cause | Fix |
 |---|---|---|
 | The 402 has no `extensions` block | The extension is not registered on the server, or the route has no `extensions` entry | Call `registerExtension(bazaarResourceServerExtension)` and add `extensions: declareDiscoveryExtension(...)` to the route |
+| The route is not in the Celo facilitator catalog | No payment has settled through `api.x402.celo.org` yet, the unpaid `GET` does not answer 402, or the 402 has no `bazaar` extension or description | Settle one payment through the facilitator, return the 402 to an unauthenticated `GET`, and add the extension and a description |
+| The catalog lists an internal URL, or the route never passes its probe | The route config has no `resource`, so the payment carried the URL your server saw behind its proxy | Set `resource` in the route config to the public HTTPS URL |
 | agent402.tools shows nothing after registering | The origin needs authentication before it answers 402, or it is not reachable from the public internet | Return the 402 to an unauthenticated request; check the origin from outside your network |
 
 ## Resources
@@ -130,6 +153,7 @@ Buy's catalog is curated. Open a listing request with the [buy-skill issue form]
 |----------|------|
 | x402 `bazaar` extension specification | [github.com/x402-foundation/x402](https://github.com/x402-foundation/x402/blob/main/specs/extensions/bazaar.md) |
 | `@x402/extensions` on npm | [npmjs.com/package/@x402/extensions](https://www.npmjs.com/package/@x402/extensions) |
+| Celo facilitator catalog | [api.x402.celo.org/discovery/resources](https://api.x402.celo.org/discovery/resources) |
 | agent402.tools seller page | [agent402.tools/sell](https://agent402.tools/sell) |
 | 8004scan | [8004scan.io](https://8004scan.io) |
 | Buy | [usebuy.ai](https://usebuy.ai) |
