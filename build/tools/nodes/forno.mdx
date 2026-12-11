@@ -62,11 +62,13 @@ On Celo mainnet, Forno rejects an `eth_getLogs` request when `toBlock` minus `fr
 {"jsonrpc":"2.0","error":{"code":-32602,"message":"query exceeds range, retry smaller (max block range 5000, got 5001)"},"id":1}
 ```
 
-Forno on Celo Sepolia accepts a 50,000-block range, so code tested only on Celo Sepolia can pass there and fail on mainnet.
+Forno on Celo Sepolia accepts up to 100,000 blocks, so a range that works on Celo Sepolia can fail on mainnet.
+
+Forno also caps each `eth_getLogs` response at 20,000 logs. A busy range can reach that cap well under 5,000 blocks, especially without an `address` filter. The error then names a smaller range to retry with: `query exceeds max results 20000, retry with the range <fromBlock>-<toBlock>`.
 
 To read a longer history:
 
-- Request it in chunks of 5,000 blocks or fewer.
+- Request it in chunks of 5,000 blocks or fewer, each returning no more than 20,000 logs. This covers history from the L2 migration (block 31,056,500) onward: for earlier blocks, Forno returns no logs and no error. For older history, use SQD below or a [historical RPC service](/operate/operators/archive-node#configure-historical-rpc-service).
 - Use a [data indexer](/build/tools/indexers/overview), such as a subgraph, for history your app reads often.
 - Stream the logs from SQD's Celo dataset through the [buy](/build/agents/buy) gateway. It needs no payment or account, and one request covers a long range:
 
