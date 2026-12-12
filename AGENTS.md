@@ -50,6 +50,7 @@ description: Use the x402 protocol to let agents and apps pay per HTTP request w
 
 - `title` and `description` are required. `description` is what `llms.txt` shows AI tools and what search previews show humans — write the outcome the page enables, one sentence, no trailing period.
 - Never use `og:description`, `id`, `icon`, or `mode` in frontmatter. Pages still carrying `og:description` are being migrated (#2239).
+  - **One exception:** `learn/celo.mdx` keeps `og:description` set to the verbatim @Celo bio on X. docs.celo.org resolves to that page, so the bio becomes the X, Slack and Telegram preview text. Its `description` still follows the rule above. Do not remove it in a migration sweep.
 - No H1 in the body; the title is the H1. Start with one or two sentences of prose before the first `##`.
 
 ### The first paragraph says who the page is for
@@ -127,7 +128,7 @@ Numbers and addresses live on one canonical page; every other page links there i
 | Agent payments | `/build/agents/x402`, `/build/agents/mpp` | HTTP 402 flows settled in USDC/USD₮; Celo facilitator `https://api.x402.celo.org` |
 | Agent identity and trust | `/build/agents/8004`, `/build/agents/self-agent-id` | ERC-8004 registries on Celo; Self Agent ID adds a zero-knowledge proof-of-human |
 | Human identity | `/build/build-with-self` | Self: passport / EU ID / Aadhaar proofs, nothing leaves the device |
-| Phone-number mapping | `/build/build-on-socialconnect` | SocialConnect / ODIS |
+| Phone-number mapping | `/build/build-with-self#self-connect` | Self Connect / ODIS; protocol docs live at docs.self.xyz, but their examples target Alfajores, which no longer exists. For the Celo Sepolia ODIS combiner and context, point to `/build/tools/libraries-sdks/contractkit/odis` |
 | AI tooling | `/build/agents/ai-resources` (index), `/build/agents/use-docs-with-ai`, `/build/agents/celopedia`, `/build/agents/mcp/index` | in-page Ask AI assistant, docs MCP at `https://docs.celo.org/mcp`, `llms.txt`, per-page `.md`, Celopedia skill, Celo MCP server |
 
 ### Partner contract addresses

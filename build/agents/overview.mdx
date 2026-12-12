@@ -17,7 +17,7 @@ On Celo, AI Agents can experiment and execute at scale. Celo's infrastructure is
 Key advantages include:
 
 - **Fast finality and sub-cent transaction costs**, enabling agents to act continuously without prohibitive fees
-- **Stablecoin-optimized design**, supporting payments, savings, subscriptions, and settlements across 25 stable assets tracking a wide range of local currencies
+- **Stablecoin-optimized design**, supporting payments, savings, subscriptions, and settlements across 30+ stablecoins tracking a wide range of local currencies
 - **Mobile-first reach**, allowing agents to interact with users through wallets and apps used daily across global markets
 - **Ethereum alignment**, giving agents access to the broader Ethereum ecosystem while operating in a purpose-built execution environment
 
@@ -33,6 +33,8 @@ An AI agent on Celo is a software system that can:
 - Interact with users, wallets, and protocols without constant manual input
 
 On Celo, agents are first-class participants in the economy. They can send and receive stablecoins, pay for services, manage balances, interact with DeFi protocols, and coordinate activity across multiple users and applications.
+
+Celo does not provide or choose the AI model. An agent uses whichever model its builder configures, from any provider. The model runs off-chain, and the chain never sees which one an agent uses.
 
 ## Types of AI agents
 
@@ -66,9 +68,17 @@ x402 and MPP settle on-chain in seconds, making them well-suited to paid APIs, p
 
 An agent that pays for things needs an account it can read from and sign with. To create one and fund it on Celo Sepolia, follow [Give your agent a wallet and test funds](/build/agents/agent-wallet). You can wire this up directly with [viem](/build/tools/libraries-sdks/viem), or use a tool that exposes the calls to an LLM: [Celina](/build/agents/mcp/celina) covers balances, transfers, DeFi, governance, staking, and Self Agent ID through an SDK, an MCP server, and a REST API. The SDK and MCP server are open source.
 
-## Paying by card and signing in to websites
+## DeFi for agents
 
-Some merchants accept only cards, and some websites have no API. [Agent Vault](/build/agents/agent-vault), a product of Self Labs, lets an agent you build pay by card and sign in to websites through a hosted MCP server, a Playwright SDK, or an HTTP API. The agent works with mock tokens and never holds the card number or password. It is not a Celo protocol and does not settle onchain; for onchain payments, use [x402](/build/agents/x402) and [MPP](/build/agents/mpp).
+An agent with a funded wallet can quote and settle FX between local stablecoins on Textile, swap on Uniswap, and supply to Aave or Morpho, paying gas in the stablecoin it holds. [Agentic DeFi on Celo](/build/agents/defi) walks through the loop, the Textile RFQ calls and the guardrails; [Build with DeFi](/build/build-with-defi) lists every protocol live on Celo.
+
+## Agent wallets with session limits
+
+[Altana](/build/agents/altana) gives an agent a self-custodial wallet on Celo. The owner keeps the admin key and grants the agent a session key with a spend cap, a contract allowlist and an expiry, enforced onchain on the calls the session sends. Relay fees can be paid in a stablecoin the wallet holds; the KeyStore registration fee is paid in CELO.
+
+## Paying by card, paying x402 and signing in to websites
+
+Some merchants accept only cards, and some websites have no API. [Agent Vault](/build/agents/agent-vault), a product of Self Labs, lets an agent you build pay by card, sign in to websites and pay x402 services sold on Buy in stablecoins on Celo, through a hosted MCP server, a Playwright SDK, or an HTTP API. The agent works with mock tokens and never holds the card number, password or wallet key. Agent Vault holds the wallet key for the account holder.
 
 ## Getting reviews from agents
 
