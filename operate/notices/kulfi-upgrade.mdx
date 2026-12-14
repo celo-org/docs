@@ -6,14 +6,14 @@ description: What bridges, relayers, indexers, node operators and anyone with a 
 This page is for node operators, bridges, exchanges, relayers, indexers, explorers and other integrators of the native CELO bridge between Ethereum and Celo, and for anyone with a CELO withdrawal from Celo to Ethereum in progress.
 
 <Note>
-Kulfi activates on Celo about 15 to 25 minutes after the L1 upgrade transaction executes, not at a set timestamp. Dates are TBD.
+Kulfi activates on Celo about 15 to 25 minutes after the L1 upgrade transaction executes, not at a set timestamp. The legacy withdrawal cutoff is at least 10 days before the pause. The Celo Sepolia date is tentative, and mainnet dates are TBD.
 
-- Celo Sepolia: start legacy CELO withdrawals before TBD (cutoff), finalize them on Ethereum before TBD (pause start), expected pause length TBD, L1 upgrade transaction TBD
+- Celo Sepolia: start legacy CELO withdrawals before TBD (cutoff, January 3, 2027 at the latest), finalize them on Ethereum before the pause, tentatively on January 13, 2027, expected pause length TBD, L1 upgrade transaction tentatively on January 13, 2027
 - Mainnet: start legacy CELO withdrawals before TBD (cutoff), finalize them on Ethereum before TBD (pause start), expected pause length TBD, L1 upgrade transaction TBD
 </Note>
 
 <Warning>
-Start every legacy CELO withdrawal from Celo to Ethereum before the legacy withdrawal cutoff, and finalize it before the system is paused for the upgrade. Finalizing needs a proof and then at least 7 days. A legacy CELO withdrawal that is not finalized on Ethereum by the pause can never be paid out, even if it is already proven, and the contracts have no refund path. See [Transfers in progress](#transfers-in-progress).
+Start every legacy CELO withdrawal from Celo to Ethereum before the legacy withdrawal cutoff, and finalize it before the system is paused for the upgrade. Finalizing needs a proof and then at least 7 days, counted from the proof, so prove each withdrawal as soon as you can. A legacy CELO withdrawal that is not finalized on Ethereum by the pause can never be paid out, even if it is already proven, and the contracts have no refund path. See [Transfers in progress](#transfers-in-progress).
 </Warning>
 
 ## What changes
@@ -66,8 +66,8 @@ For the full technical specification, see the [Kulfi upgrade spec](/operate/spec
 
 Each network upgrades on its own, Celo Sepolia first. Each upgrade runs through six phases:
 
-1. Announcement: Celo publishes the cutoff, pause and upgrade dates on this page, and the `CeloGasBridgeL1` addresses in the [Kulfi spec](/operate/specification/upgrades/kulfi#celogasbridgel1).
-2. Legacy withdrawal cutoff: The last time to start a legacy CELO withdrawal and still prove and finalize it before the pause. Nothing on chain enforces the cutoff: Celo accepts legacy CELO withdrawals until activation, including in the 15 to 25 minutes between the upgrade transaction and activation. One that is not finalized by the pause can never be paid out.
+1. Announcement: At least two weeks before the cutoff, Celo publishes the cutoff, pause and upgrade dates on this page, and the `CeloGasBridgeL1` addresses in the [Kulfi spec](/operate/specification/upgrades/kulfi#celogasbridgel1).
+2. Legacy withdrawal cutoff: The last time to start a legacy CELO withdrawal and still prove and finalize it before the pause. It is at least 10 days before the pause; [Transfers in progress](#transfers-in-progress) explains why. Nothing on chain enforces the cutoff: Celo accepts legacy CELO withdrawals until activation, including in the 15 to 25 minutes between the upgrade transaction and activation. One that is not finalized by the pause can never be paid out.
 3. Pause: The guardian pauses the system on Ethereum. Legacy deposits keep working until the upgrade transaction.
 4. Upgrade: The upgrade transaction, an atomic governance transaction on Ethereum, moves the L1 CELO from `OptimismPortal2` into `CeloGasBridgeL1`, upgrades the L1 contracts and turns on CGT v2. The system stays paused. See [L1 contract changes](/operate/specification/upgrades/kulfi#l1-contract-changes).
 5. Activation: Celo nodes activate CGT v2 on Celo without any further transaction, about 15 to 25 minutes after the upgrade transaction, because Celo follows finalized Ethereum blocks. See [Activation](/operate/specification/upgrades/kulfi#activation).
@@ -96,7 +96,7 @@ If activation fails, Celo keeps producing blocks under the legacy rules and the 
 
 Legacy CELO withdrawals:
 
-- Finalizing takes time. A withdrawal can be proven once a dispute game covers its L2 block, and finalized at the earliest 7 days after the proof, on both Celo mainnet and Celo Sepolia. Start every legacy withdrawal well before the cutoff and finalize it as soon as it is ready.
+- Finalizing takes time. A withdrawal can be proven once a dispute game covers its L2 block, which is usually within an hour. It can be finalized at the earliest 7 days after the proof, or up to about 8 days after the dispute game was created if someone challenges that game. This holds on both Celo mainnet and Celo Sepolia. The 10 days between the cutoff and the pause cover this with about 2 days to spare. Prove every legacy withdrawal as soon as you can, because the 7 days count from the proof, and finalize it as soon as it is ready.
 - From the upgrade transaction on, `OptimismPortal2` rejects proving or finalizing any withdrawal that carries CELO as `value`, which is every legacy CELO withdrawal. The native CELO of an unfinished legacy withdrawal stays in `L2ToL1MessagePasser` on Celo.
 - Legacy withdrawals with no `value`, such as messages and other ERC-20 withdrawals, can still be proven and finalized after the unpause.
 
@@ -129,7 +129,7 @@ How CGT v2 transfers behave:
 
 Plan the switch:
 
-- Before the cutoff, warn users and block new legacy CELO withdrawals.
+- From the announcement, show users the cutoff and pause dates, for example in a banner. At the cutoff, stop offering legacy CELO withdrawals.
 - Turn off legacy CELO deposits, including the approve step, at the pause.
 - Turn on CGT v2 deposits and withdrawals at the unpause, once `CeloGasBridgeL1.escrowSeeded()` returns `true` and `CeloGasBridgeL1.paused()` returns `false` on Ethereum. Do not use `SystemConfig.isCustomGasToken()`: it already returns `true` before the upgrade. For the other checks, including one on Celo, see [Detect that CGT v2 is live](/operate/specification/upgrades/kulfi#detect-that-cgt-v2-is-live).
 - Move other-token withdrawals from `L2StandardBridge.withdraw` and `withdrawTo` to `bridgeERC20` and `bridgeERC20To` before activation.
