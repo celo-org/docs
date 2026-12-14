@@ -1,24 +1,40 @@
 ---
 title: Celo MCP Server
-description: Connect AI assistants to Celo blockchain data, balances, governance, and staking through the Celo MCP server
+description: Connect AI assistants to Celo blockchain data, balances, contracts, governance, staking, ERC-8004 agents and x402 terms through the Celo MCP server
 ---
 
-The **Celo MCP Server** gives AI assistants and editors read access to Celo — blocks, transactions, token balances, gas fees, governance proposals, staking and validator data. It runs locally over stdio, or as a remote endpoint over Streamable HTTP.
+The **Celo MCP Server** gives AI assistants and editors read access to Celo: blocks, transactions, accounts, token and NFT balances, contract calls, gas estimates, Mento quotes, governance, staking, ERC-8004 agent identity and reputation, and x402 payment terms. Celo hosts a public instance at `https://mcp.celo.org/mcp`; you can also run it locally over stdio or host your own over Streamable HTTP.
 
-Every tool is a query. The server never signs or sends a transaction, so it cannot move funds. To give an agent a wallet, see [Celina](/build/agents/mcp/celina).
+The server never signs or sends a transaction, so it cannot move funds. The one exception is `request_faucet_funds`, which asks the Celo Sepolia faucet to send testnet CELO, and only when you configure a faucet API key. To give an agent a wallet, see [Celina](/build/agents/mcp/celina).
 
 ## What it covers
 
-- Network status, blocks and transactions
-- CELO, ERC-20 and Mento stablecoin balances for any address
+- Network status, blocks, transactions and accounts
+- CELO, ERC-20 and Mento stablecoin balances, and token details
+- NFTs (ERC-721 and ERC-1155): metadata, owner and balances
+- Read-only contract calls, and gas estimates for contract calls and transactions
+- Mento swap quotes from on-chain state
 - EIP-1559 gas fee data
 - Governance proposals and proposal details
 - Staking balances, activatable stakes, validator groups and network-wide staking metrics
+- [ERC-8004](/build/agents/8004) agent identity and reputation
+- [x402](/build/agents/x402) payment terms of a paid URL, and the assets the Celo facilitator settles
+- Testnet CELO from the Celo Sepolia faucet (needs a faucet API key)
+
+## Use the hosted endpoint
+
+Celo runs a public instance with the 27 read-only tools against Celo mainnet, with no authentication and no faucet. Nothing to install:
+
+```bash
+claude mcp add --transport http celo-network https://mcp.celo.org/mcp
+```
+
+Any client that supports remote MCP servers can use the same URL; see [Run as a remote HTTP endpoint](#run-as-a-remote-http-endpoint) for VS Code, Cursor and Claude Desktop entries. For testnet, the faucet or your own RPC, run the server locally as below.
 
 ## Prerequisites
 
-- Python 3.11 or higher
-- An MCP-capable client — VS Code, Cursor, Claude Desktop, Claude Code, Windsurf or a JetBrains IDE
+- Python 3.11 or higher (not needed for the hosted endpoint)
+- An MCP-capable client — VS Code, Cursor, Claude Desktop, Claude Code, Devin Desktop (formerly Windsurf) or a JetBrains IDE
 
 ## Install
 
@@ -28,8 +44,19 @@ pipx install celo-mcp
 
 `uvx celo-mcp` also works and needs no install step; the client configurations below use it.
 
+## Configure the network
+
+The server reads Celo mainnet through Forno by default. Set these in your client's `env` block:
+
+| Variable | Purpose | Default |
+| --- | --- | --- |
+| `CELO_MCP_USE_TESTNET` | Use Celo Sepolia (chain ID 11142220) instead of mainnet | `false` |
+| `CELO_MCP_RPC_URL` | RPC endpoint | Forno for the selected network |
+| `CELO_MCP_FAUCET_API_KEY` | Enables the two faucet tools. Create a key at [faucet.celo.org/keys](https://faucet.celo.org/keys) | unset, faucet tools hidden |
+| `CELO_MCP_IPFS_GATEWAY` | Gateway for `ipfs://` NFT and agent metadata | `https://ipfs.filebase.io/ipfs/` |
+
 <Note>
-The server always reads from Celo Mainnet at `https://forno.celo.org`. The RPC endpoint is **not** configurable in the current release — the client is constructed without arguments, so neither `CELO_RPC_URL` nor the `CELO_MCP_`-prefixed settings reach it. There is no testnet mode.
+`CELO_MCP_RPC_URL` changes the RPC endpoint but not the network: the staking and governance tools pick their contract addresses from `CELO_MCP_USE_TESTNET`. If you point the RPC at a Celo Sepolia node, also set `CELO_MCP_USE_TESTNET=true`.
 </Note>
 
 ## Connect your client
@@ -88,7 +115,7 @@ The server always reads from Celo Mainnet at `https://forno.celo.org`. The RPC e
     ```
   </Tab>
 
-  <Tab title="Windsurf & JetBrains">
+  <Tab title="Devin Desktop & JetBrains">
     Both configure MCP servers through their own settings UI rather than a file you edit directly. Use `uvx` as the command and `--refresh celo-mcp` as the arguments.
   </Tab>
 </Tabs>
@@ -101,23 +128,39 @@ Using the Celo MCP server, what is the current gas fee data on Celo mainnet?
 
 ## Available tools
 
-### Network and blocks
+The server registers 29 tools. The two faucet tools appear only when `CELO_MCP_FAUCET_API_KEY` is set, so a server without a key, including the hosted endpoint, exposes 27.
 
-- **`get_network_status`** — current network status and connection information
+### Network, blocks and accounts
+
+- **`get_network_status`** — network status, chain ID and explorer URL of the network the server uses
 - **`get_block`** — a block by number, hash, or `latest`
 - **`get_latest_blocks`** — recent blocks; `count` defaults to 10 (max 100) and `offset` skips that many blocks back from the head
 - **`get_transaction`** — transaction detail by hash
+- **`get_account`** — CELO balance, nonce, and whether the address is a contract
 
-### Balances and fees
+### Tokens and balances
 
-- **`get_celo_balances`** — CELO plus the core Mento stablecoins for an address; symbols are read from each contract on chain, so they come back as `USDm`, `EURm` and `BRLm`
-- **`get_stable_token_balance`** — a wider set of tokens in one multicall: CELO, the Mento stablecoins, and USDC, USDT, USDGLO, cKES and others; symbols come from the server's built-in token table, so the same three stablecoins are reported as `cUSD`, `cEUR` and `cREAL`
-- **`get_token_balance`** — the balance of one specific token for an address
-- **`get_gas_fee_data`** — current gas fees, including EIP-1559 fields
+- **`get_token_info`** — name, symbol, decimals and total supply of an ERC-20 token
+- **`get_token_balance`** — the balance of one token for an address
+- **`get_celo_balances`** — CELO plus the core Mento stablecoins for an address
+- **`get_stable_token_balance`** — CELO, the Mento stablecoins (`USDm`, `EURm`, `BRLm`, `KESm` and others), USDC, USD₮ and more in one multicall
 
 <Note>
-`USDm`, `EURm` and `BRLm` are the on-chain symbols of the Mento stablecoins, formerly `cUSD`, `cEUR` and `cREAL`. The two balance tools above name the same three assets differently, so match on the token address rather than the symbol when you combine their output. `USDM` with a capital M is a different asset from a different issuer.
+`USDm`, `EURm` and `BRLm` are the Mento stablecoins formerly named `cUSD`, `cEUR` and `cREAL`. `USDM` with a capital M is a different asset from a different issuer, so match on the token address when it matters.
 </Note>
+
+### NFTs and Mento
+
+- **`get_nft_info`** — standard (ERC-721 or ERC-1155), owner, metadata URI and metadata of one token
+- **`get_nft_balance`** — how many tokens of an NFT contract an address holds
+- **`get_mento_quote`** — how much of one token a Mento swap returns for an amount of another, from on-chain state; only pairs a single Mento exchange lists are quoted
+
+### Contracts, transactions and fees
+
+- **`call_contract_function`** — call a contract function with `eth_call` and return the decoded result; read-only even for functions that would change state
+- **`estimate_contract_gas`** — gas and cost estimate for a contract function call
+- **`estimate_transaction`** — gas and cost estimate for a transaction
+- **`get_gas_fee_data`** — current gas fees, including EIP-1559 fields
 
 ### Governance
 
@@ -131,6 +174,23 @@ Using the Celo MCP server, what is the current gas fee data on Celo mainnet?
 - **`get_total_staking_info`** — network-wide staking and participation metrics
 - **`get_validator_groups`** — validator groups with members, votes, capacity and performance. **Paginated**, `page_size` defaults to 10, so a single call is not the full set
 - **`get_validator_group_details`** — detail for one validator group
+
+### Agent identity and reputation (ERC-8004)
+
+- **`get_agent_identity`** — owner, agent wallet, registration URI and registration file of an [ERC-8004](/build/agents/8004) agent
+- **`get_agent_reputation`** — feedback summary and entries for an agent, optionally filtered by tag
+
+### x402
+
+The server never pays. These tools read terms so an agent can decide whether to pay from its own wallet.
+
+- **`get_x402_payment_requirements`** — request an HTTPS URL without payment and decode its `402` terms: scheme, network, recipient, asset and amount
+- **`get_x402_facilitator_support`** — the schemes, networks and assets the Celo x402 facilitator settles
+
+### Faucet (Celo Sepolia only)
+
+- **`request_faucet_funds`** — request 3 testnet CELO for an address (CELO only, no stablecoins)
+- **`get_faucet_request_status`** — check whether a queued faucet request has paid out
 
 ## Run as a remote HTTP endpoint
 

@@ -9,7 +9,7 @@ x402 is an open protocol for internet-native payments that activates the HTTP 40
 ## Key features
 
 - **HTTP-Native**: Built into existing HTTP requests with no additional communication required
-- **Instant Settlement**: Sub-second on Celo, compared to days with traditional payments
+- **Instant Settlement**: seconds on Celo, which has 1-second blocks, compared to days with traditional payments
 - **Zero Protocol Fees**: Only pay nominal blockchain gas fees
 - **Agent-First**: Designed for autonomous AI agent transactions
 - **Chain Agnostic**: Supports 170+ [EVM](https://ethereum.org/developers/docs/evm/) chains including Celo
@@ -21,7 +21,7 @@ Traditional payment systems don't work for AI agents and micropayments:
 | Challenge | Traditional Payments | x402 |
 |-----------|---------------------|------|
 | Setup Time | Days to weeks | Minutes |
-| Settlement | 2-7 days | Sub-second on Celo |
+| Settlement | 2-7 days | Seconds on Celo |
 | Fees | 2-3% + $0.30 fixed | ~$0.001 gas |
 | Minimum Payment | $0.50+ | $0.001 |
 | Account Required | Yes | No |
@@ -158,10 +158,6 @@ app.listen(3000);
 Using Hono instead of Express? Swap `@x402/express` → `@x402/hono`; the body is identical.
 
 <Warning>
-  On Celo, use the explicit `price` object shown above. The `price: "$0.01"` dollar shorthand type-checks but currently throws `No default asset configured for network eip155:42220` at request time — it will work once the release carrying Celo's default-asset registry entry ships.
-</Warning>
-
-<Warning>
   USD₮ has no `version()` method on-chain — its EIP-712 domain resolves to `name: "Tether USD"`, `version: "1"`. Set those exactly in the `extra` field or signature verification fails.
 </Warning>
 
@@ -212,8 +208,8 @@ To charge for the server on this page instead, switch it to Celo Sepolia. Change
 
 Celo is an ideal network for x402 due to:
 
-- **Low fees**: Gas costs under $0.001 per transaction
-- **Fast finality**: ~1 second block times
+- **Low fees**: gas below $0.01 for a typical transaction
+- **Fast blocks**: 1-second blocks
 - **Stablecoin support**: USDC, USD₮ and USA₮ for predictable dollar pricing, plus Ripio's wFIAT stablecoins (wARS, wBRL, wMXN, wCOP, wPEN, wCLP) and cNGN so an agent can settle in its owner's local currency
 - **Fee abstraction**: Agents can pay gas in the same stablecoins used for x402 payments — no separate CELO balance needed. See [Fee Abstraction for Agents](/build/agents/overview#fee-abstraction-for-agents)
 
@@ -287,7 +283,7 @@ An AI agent uses its own wallet to pay for API calls autonomously. The agent doe
 
 ### Pay-per-use AI inference
 
-Instead of charging a fixed price upfront, a server can price each request by actual usage: verify that the buyer's authorization covers up to a maximum amount, run the inference, measure real token consumption, and settle only for what was used. This is ideal for AI inference, where cost varies with prompt length and output tokens. Support for usage-based or "up-to" pricing depends on the x402 middleware and facilitator you use.
+Instead of charging a fixed price upfront, a server can price each request by actual usage: verify that the buyer's authorization covers up to a maximum amount, run the inference, measure real token consumption, and settle only for what was used. This is ideal for AI inference, where cost varies with prompt length and output tokens. The Celo facilitator supports this `upto` scheme on Celo mainnet and Celo Sepolia (see `GET https://api.x402.celo.org/supported`); check that your x402 middleware supports it too.
 
 ### Micropayments for content
 
@@ -315,7 +311,7 @@ thirdweb runs a hosted x402 facilitator that supports Celo — see the [thirdweb
 | Celo x402 Facilitator API | `https://api.x402.celo.org` |
 | Celo x402 integration skill | [x402.celo.org/skill.md](https://x402.celo.org/skill.md) |
 | thirdweb x402 Docs | [portal.thirdweb.com/x402](https://portal.thirdweb.com/x402) |
-| GitHub | [github.com/coinbase/x402](https://github.com/coinbase/x402) |
+| GitHub | [github.com/x402-foundation/x402](https://github.com/x402-foundation/x402) |
 | Whitepaper | [x402.org/x402-whitepaper.pdf](https://www.x402.org/x402-whitepaper.pdf) |
 
 ## Related
@@ -324,6 +320,8 @@ thirdweb runs a hosted x402 facilitator that supports Celo — see the [thirdweb
 - [x402: Add Celo to your endpoint](/build/agents/x402-add-celo) - Accept Celo payments on an endpoint that already sells on another network
 - [x402: Get your endpoint discovered](/build/agents/x402-get-discovered) - Make the endpoint findable by agents and indexes
 - [MPP](/build/agents/mpp) - Machine Payments Protocol: charge USDC per request over HTTP
+- [buy](/build/agents/buy) - Pay any x402 API from an agent or a script, with a spending cap
+- [Agent Vault](/build/agents/agent-vault) - Let an agent pay services sold on buy without holding a key
 - [Celopedia](/build/agents/celopedia) - Celo ecosystem knowledge for coding assistants
 - [Fee Abstraction](/build/fee-abstraction/overview) - Pay gas with stablecoins on Celo
 - [Attribution Tags](/build/agents/attribution-tags) - Credit on-chain activity back to your app (facilitator-side tagging of x402 settlements is [not live yet](/build/agents/attribution-tags#x402-settlements))

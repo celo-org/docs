@@ -36,7 +36,8 @@ submits the transaction and pays the gas; it never custodies funds.
 <Note>
   MPP and [x402](/build/agents/x402) are separate protocols with different wire
   formats. On Celo they share one settlement backend: the hosted facilitator at
-  [x402.celo.org](https://x402.celo.org). That is why the API key and credits
+  `https://api.x402.celo.org`, managed from the [x402.celo.org](https://x402.celo.org)
+  dashboard. That is why the API key and credits
   below come from the x402 dashboard and the environment variable is named
   `X402_API_KEY`.
 </Note>
@@ -146,7 +147,7 @@ console.log(res.status, await res.json()); // 200, your paid content
 ## Example project
 
 A complete, runnable seller + buyer you can clone and run in minutes — verified
-end-to-end on Celo testnet and mainnet:
+end-to-end on Celo Sepolia and Celo mainnet:
 
 <Card title="celo-org/mpp-celo-example" icon="github" href="https://github.com/celo-org/mpp-celo-example">
   Minimal MPP example on Celo — a paid API and a client that pays it.

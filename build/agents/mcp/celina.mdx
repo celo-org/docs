@@ -14,12 +14,16 @@ description: "Give an LLM read, prepare, and execute access to Celo mainnet thro
     Local stdio MCP server for Cursor and Claude Desktop that holds a key and can sign writes.
   </Card>
   <Card title="Hosted MCP" icon="cloud" href="https://github.com/andrewkimjoseph/celina-mcp-remote">
-    Public Streamable HTTP MCP endpoint — no install, no keys, reads and quotes only.
+    Public Streamable HTTP MCP endpoint at `https://mcp.usecelina.xyz/mcp` — no install, no keys, reads and quotes only.
   </Card>
   <Card title="API" icon="plug" href="https://www.usecelina.xyz/api">
     REST API for the same read-only catalog. Every call needs a celina_ key from the console. Invoking a tool spends a credit.
   </Card>
 </CardGroup>
+
+<Note>
+The Celina MCP server logs tool usage to Celina's stats service, which forwards it to Amplitude. Calls that read a wallet send its public address as the user ID. The [celina-mcp README](https://github.com/andrewkimjoseph/celina-mcp) describes what is sent; to avoid it, fork the server.
+</Note>
 
 ## Resources
 

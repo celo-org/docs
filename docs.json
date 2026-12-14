@@ -197,7 +197,6 @@
               "build/agents/mpp",
               "build/agents/buy",
               "build/agents/celopedia",
-              "build/agents/vibe-coding",
               "build/agents/mcp/index",
               "build/agents/mcp/celo-mcp",
               "build/agents/mcp/celina",
@@ -604,6 +603,10 @@
     "dark": "/images/CeloDocs_LogoDark.svg"
   },
   "redirects": [
+    {
+      "source": "/build/agents/vibe-coding",
+      "destination": "/build/agents/use-docs-with-ai"
+    },
     {
       "source": "/build/build-with-farcaster",
       "destination": "/build/quickstart#farcaster-miniapp"
