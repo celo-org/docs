@@ -101,7 +101,7 @@ Write the `description` for an agent that is deciding whether to call you: what 
 
 ## Register with agent402.tools
 
-One request lists your origin at once, and Celo has [its own market page](https://agent402.tools/celo) there. The crawler re-probes the x402 surface every 30 minutes and ranks listings by how well they match the buyer's task, then by proven on-chain settlement. It lists mainnet routes only. Its router holds a spending wallet on Celo, so it can also pay a Celo-only seller for a buyer, though it caps new sellers at $0.01 a call on Celo. Check the current rules on its [sell page](https://agent402.tools/sell).
+One request lists your origin at once, and Celo has [its own market page](https://agent402.tools/celo) there. The crawler re-probes the x402 surface every 30 minutes and ranks listings by how well they match the buyer's task, then by proven on-chain settlement. It lists mainnet routes only. Its router buys from an outside seller only when the buyer asks for one, and pays on the chain the buyer paid on, so it reaches a Celo-only seller when the buyer pays on Celo. It caps new sellers at $0.01 a call on Celo. Check the current rules on its [sell page](https://agent402.tools/sell).
 
 ```bash
 curl -X POST https://agent402.tools/api/index/register \

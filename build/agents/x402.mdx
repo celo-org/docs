@@ -9,7 +9,7 @@ x402 is an open protocol for internet-native payments that activates the HTTP 40
 ## Key features
 
 - **HTTP-Native**: Built into existing HTTP requests with no additional communication required
-- **Instant Settlement**: seconds on Celo, which has 1-second blocks, compared to days with traditional payments
+- **Instant Settlement**: Seconds on Celo, which has 1-second blocks, compared to days with traditional payments
 - **Zero Protocol Fees**: Only pay nominal blockchain gas fees
 - **Agent-First**: Designed for autonomous AI agent transactions
 - **Chain Agnostic**: Supports 170+ [EVM](https://ethereum.org/developers/docs/evm/) chains including Celo
@@ -283,7 +283,7 @@ An AI agent uses its own wallet to pay for API calls autonomously. The agent doe
 
 ### Pay-per-use AI inference
 
-Instead of charging a fixed price upfront, a server can price each request by actual usage: verify that the buyer's authorization covers up to a maximum amount, run the inference, measure real token consumption, and settle only for what was used. This is ideal for AI inference, where cost varies with prompt length and output tokens. The Celo facilitator supports this `upto` scheme on Celo mainnet and Celo Sepolia (see `GET https://api.x402.celo.org/supported`); check that your x402 middleware supports it too.
+Instead of charging a fixed price upfront, a server can price each request by actual usage: verify that the buyer's authorization covers up to a maximum amount, run the inference, measure real token consumption, and settle only for what was used. This is ideal for AI inference, where cost varies with prompt length and output tokens. The Celo facilitator supports this `upto` scheme on Celo mainnet and Celo Sepolia (see `GET https://api.x402.celo.org/supported` and `GET https://api.x402.sepolia.celo.org/supported`); check that your x402 middleware supports it too.
 
 ### Micropayments for content
 
@@ -321,7 +321,7 @@ thirdweb runs a hosted x402 facilitator that supports Celo — see the [thirdweb
 - [x402: Get your endpoint discovered](/build/agents/x402-get-discovered) - Make the endpoint findable by agents and indexes
 - [MPP](/build/agents/mpp) - Machine Payments Protocol: charge USDC per request over HTTP
 - [buy](/build/agents/buy) - Pay any x402 API from an agent or a script, with a spending cap
-- [Agent Vault](/build/agents/agent-vault) - Let an agent pay services sold on buy without holding a key
+- [Agent Vault](/build/agents/agent-vault) - Let an agent pay the routes buy serves itself without holding a key
 - [Celopedia](/build/agents/celopedia) - Celo ecosystem knowledge for coding assistants
 - [Fee Abstraction](/build/fee-abstraction/overview) - Pay gas with stablecoins on Celo
 - [Attribution Tags](/build/agents/attribution-tags) - Credit on-chain activity back to your app (facilitator-side tagging of x402 settlements is [not live yet](/build/agents/attribution-tags#x402-settlements))
