@@ -118,7 +118,7 @@ Each listed route is probed again once a day. One that fails three probes in a r
 
 No buyer address is published. Every response says the catalog lists observed settlements, not endorsements.
 
-To leave the catalog, sign an EIP-712 message with the `payTo` key and post it to `https://api.x402.celo.org/discovery/opt-out`. The `payTo` must be a key that can sign, not a contract wallet such as a Safe or an Altana wallet, and every route paid to it is hidden. The message and the code are in the facilitator's [resource server guide](https://github.com/celo-org/x402-facilitator/blob/main/docs/RESOURCE_SERVER.md#get-listed-in-get-discoveryresources).
+To leave the catalog, sign an EIP-712 message with the `payTo` key and post it to `https://api.x402.celo.org/discovery/opt-out`. The signature must come from the private key of the `payTo` address itself. A contract wallet such as a Safe cannot make it, and neither can an Altana passkey wallet, whose address key is discarded at creation. Every route paid to that `payTo` is hidden. The message and the code are in the facilitator's [resource server guide](https://github.com/celo-org/x402-facilitator/blob/main/docs/RESOURCE_SERVER.md#get-listed-in-get-discoveryresources).
 
 ## Register with agent402.tools
 
