@@ -21,11 +21,11 @@ This page is for app developers who want users to sign in with the wallet they a
 1. Your app asks the wallet for the user's address and builds a Sign-In with Ethereum message for your domain, with Celo's chain ID `42220`.
 2. The wallet shows the message and the user signs it with `personal_sign`. No transaction is created.
 3. Supabase Auth checks the signature, that the URI and domain match one of your redirect URLs, and that the message was issued within the last 10 minutes (the default validity window). It then creates the user on first sign-in and returns a session.
-
-The Supabase flow has no nonce: the SDK only adds a `Nonce:` line when you pass one, and Supabase Auth does not require or track it. The message is therefore not strictly EIP-4361, and a captured signature can be replayed until the 10-minute window ends. Serve the page over HTTPS and keep the validity window short. If you need single-use nonces, verify on your own server as in [Support smart contract wallets](#support-smart-contract-wallets).
 4. The wallet address is the user's identity. Supabase stores it, together with the chain ID, in the user's metadata.
 
-Supabase accepts any EVM chain ID and keys the user on the address alone, so the same address signing on Celo or on another chain is the same Supabase user. If your app must only accept Celo, check the chain ID as shown in [Accept only Celo](#accept-only-celo).
+The Supabase flow has no nonce: the SDK only adds a `Nonce:` line when you pass one, and Supabase Auth does not require or track it. The message is therefore not strictly EIP-4361, and a captured signature can be replayed until the 10-minute window ends. Serve the page over HTTPS and keep the validity window short. If you need single-use nonces, verify on your own server as in [Support smart contract wallets](#support-smart-contract-wallets).
+
+Supabase accepts any EVM chain ID and keys the user on the address alone, so the same address signing on Celo or on another chain is the same Supabase user. The client picks the chain ID that goes in the message, so it does not prove the wallet is on Celo. To check which chain ID the message named, see [Check the signed chain ID](#check-the-signed-chain-id).
 
 ## Sign in with Supabase Auth
 
@@ -37,19 +37,22 @@ import { createClient, type EthereumWallet } from "@supabase/supabase-js"
 // NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY come from your Supabase project settings
 const supabase = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!)
 
-export async function signInWithCelo(wallet?: EthereumWallet) {
+export async function signInWithCelo(wallet?: EthereumWallet, captchaToken?: string) {
   const { data, error } = await supabase.auth.signInWithWeb3({
     chain: "ethereum", // Supabase's name for every EVM chain, Celo included
     statement: "Sign in to Example. This doesn't move any funds or cost gas.",
     wallet, // optional: a provider picked through EIP-6963, see below
-    options: { signInWithEthereum: { chainId: 42220 } }, // Celo mainnet
+    options: {
+      captchaToken, // required once CAPTCHA protection is on, see below
+      signInWithEthereum: { chainId: 42220 }, // Celo mainnet
+    },
   })
   if (error) throw error
   return data.user // data.user.user_metadata.custom_claims.address is the wallet address
 }
 ```
 
-Web3 sign-ups are free to automate: anyone can create users by signing with new keys. Turn on CAPTCHA protection and set a rate limit for Web3 sign-ins in your project's Auth settings, as [Supabase's guide](https://supabase.com/docs/guides/auth/auth-web3) recommends.
+Web3 sign-ups are free to automate: anyone can create users by signing with new keys. Turn on CAPTCHA protection and set a rate limit for Web3 sign-ins in your project's Auth settings, as [Supabase's guide](https://supabase.com/docs/guides/auth/auth-web3) recommends. With CAPTCHA on, Supabase Auth also checks Web3 sign-ins, so a sign-in without a token fails. Get a token from the [CAPTCHA widget](https://supabase.com/docs/guides/auth/auth-captcha) first and pass it as `captchaToken`.
 
 ## Pick the wallet
 
@@ -63,14 +66,16 @@ export function discoverWallets(onWallet: (w: Announced) => void) {
   window.dispatchEvent(new Event("eip6963:requestProvider"))
 }
 
-// Later: await signInWithCelo(selected.provider)
+// Later: await signInWithCelo(selected.provider, captchaToken)
 ```
 
-## Accept only Celo
+## Check the signed chain ID
 
-Supabase stores the chain ID from the signed message as a string (`"42220"`) in two places: the user's `user_metadata.custom_claims.network` and the `identity_data` of their Web3 identity in `auth.identities`. Both hold the chain of the user's latest sign-in, not of the current session: if the same address later signs in on another chain, the value changes for every session of that user.
+Supabase stores the chain ID from the signed message as a string (`"42220"`) in two places: the user's `user_metadata.custom_claims.network` and the `identity_data` of their Web3 identity in `auth.identities`. Both hold the value from the user's latest sign-in, not from the current session: if the same address later signs in with another chain ID, the value changes for every session of that user.
 
-Check it in the app right after sign-in to tell the user to switch networks:
+This value is only the chain ID the signed message named. The client chooses it, and Supabase accepts any ID above 0. `signInWithCelo` above sends `42220` whatever network the wallet is on, and anyone can do the same from their own code. So it does not show that the wallet is on Celo or has ever used Celo. If a rule needs real Celo use, such as a balance or a past transaction, check that on-chain state from your server.
+
+Check it in the app right after sign-in:
 
 ```ts
 const user = await signInWithCelo()
@@ -89,7 +94,7 @@ To enforce it in the database, read `identity_data` through a `security definer`
 ```sql
 create schema if not exists private;
 
--- true when the user's latest Web3 sign-in was on Celo mainnet (42220)
+-- true when the user's latest Web3 sign-in message named Celo mainnet (42220)
 create function private.signed_in_on_celo()
 returns boolean
 language sql
@@ -109,7 +114,7 @@ revoke all on function private.signed_in_on_celo() from public, anon;
 grant usage on schema private to authenticated;
 grant execute on function private.signed_in_on_celo() to authenticated;
 
--- Only users whose latest sign-in was on Celo can read their own rows
+-- Only users whose latest sign-in message named Celo can read their own rows
 create policy "celo wallets read own rows" on public.profiles
   for select to authenticated
   using (user_id = (select auth.uid()) and (select private.signed_in_on_celo()));
@@ -123,7 +128,7 @@ To accept both, verify the message on your own server with viem, which checks EO
 
 `verifySiweMessage` checks the domain, nonce, scheme and address, and checks expiry and not-before only when the message carries them. It does not check `chainId`, `uri` or `issuedAt`, and it cannot know whether a nonce was already used. Check those yourself:
 
-- Create each nonce on the server with `generateSiweNonce()` from `viem/siwe` and keep it server-side or in a signed httpOnly cookie.
+- Create each nonce on the server with `generateSiweNonce()` from `viem/siwe` and store it on the server.
 - Compare the domain and URI with fixed values, never with the request's `Host` header.
 - Require `chainId === 42220` and an `expirationTime`.
 - Delete the nonce on the first successful verification, so a signature can't be used twice.
@@ -164,6 +169,7 @@ export async function verifyCeloSignIn(
 | `signature must be 65 bytes long, encoded as a 130 character-long hexadecimal string` | The user signed with a smart contract wallet. Verify on your server with viem, see [Support smart contract wallets](#support-smart-contract-wallets). |
 | `Signed Ethereum message is using URI which is not allowed on this server, message was signed for another app` | The page URL is not in your Supabase redirect URLs. Add it, for example `https://example.com/**`. |
 | `Ethereum message was issued too long ago` | More than 10 minutes passed between building the message and sending it. Ask the user to sign again. |
+| `captcha protection: request disallowed (no captcha_token found)` | CAPTCHA protection is on and the sign-in sent no token. Get one from the CAPTCHA widget and pass it as `captchaToken`. |
 | `Web3 provider is disabled` or `Ethereum Web3 provider is disabled` | Enable the Web3 Wallet provider for Ethereum on the project's [Auth providers](https://supabase.com/dashboard/project/_/auth/providers) page. |
 | `@supabase/auth-js: Wallet method eth_requestAccounts is missing or invalid` | The wallet refused to share an address. Besides a wallet without that method, Supabase shows this when the user rejects the connection and when the wallet already has a request pending for your site (MetaMask code `-32002`). Ask the user to open the wallet extension, resolve the pending request and try again. |
 | `@supabase/auth-js: No compatible Ethereum wallet interface on the window object (window.ethereum) detected` | No wallet is installed, or it does not inject `window.ethereum`. Link to a wallet, or pass a provider found through EIP-6963. |
