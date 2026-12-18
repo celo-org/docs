@@ -3,17 +3,20 @@ title: Model Context Protocol (MCP)
 description: Learn about the Model Context Protocol and how to use Celo-specific MCP servers for building AI agents
 ---
 
-[The Model Context Protocol (MCP)](https://modelcontextprotocol.io/introduction) is an open protocol that standardizes how applications provide context to Large Language Models (LLMs). It was developed by Anthropic, the AI company behind Claude, to solve the challenge of consistently and efficiently connecting AI models with various data sources and tools. MCP has become the industry standard for integrating AI tools and IDEs, with widespread adoption across major development environments including VS Code, Cursor, JetBrains IDEs, Windsurf, Zed, and many others. OpenAI has also adopted MCP across their Agents SDK and ChatGPT desktop app, ensuring broad compatibility across major AI platforms.
+[The Model Context Protocol (MCP)](https://modelcontextprotocol.io/introduction) is an open protocol that standardizes how applications provide context to Large Language Models (LLMs). It was developed by Anthropic, the AI company behind Claude, to solve the challenge of consistently and efficiently connecting AI models with various data sources and tools. MCP has become the industry standard for integrating AI tools and IDEs, with widespread adoption across major development environments including VS Code, Cursor, JetBrains IDEs, Devin Desktop (formerly Windsurf), Zed, and many others. OpenAI has also adopted MCP across their Agents SDK and ChatGPT desktop app, ensuring broad compatibility across major AI platforms.
 
 ## Celo specific MCPs:
 
 - [Celo MCP Server](/build/agents/mcp/celo-mcp)
-  - Chain info, balances, gas fees
-  - Governance proposals
-  - Staking and validators
-  - Runs locally (stdio) or as a remote HTTP endpoint
+  - Chain info, accounts, token and NFT balances, gas fees
+  - Read-only contract calls, gas estimates and Mento quotes
+  - Governance proposals, staking and validators
+  - ERC-8004 agent identity and reputation, x402 payment terms
+  - Hosted by Celo at `https://mcp.celo.org/mcp`, or run locally (stdio) or as your own HTTP endpoint
 - [Celo Docs MCP Server](/build/agents/use-docs-with-ai)
   - Search the documentation from your editor
+- [buy](https://usebuy.ai)
+  - Pay x402 APIs in stablecoins from an agent, with a spending cap; see the [buy guide](/build/agents/buy)
 - [Celina](/build/agents/mcp/celina)
   - Give your LLM a wallet on Celo — balances, transfers, DeFi, governance, staking, and Self Agent ID
 
@@ -40,7 +43,7 @@ MCP follows a client-server architecture where a host application can connect to
 
 ### Components
 
-- **MCP Hosts**: Programs like Claude Desktop, IDEs (VS Code, Cursor, JetBrains, Windsurf, Zed, and more), or AI tools that want to access data through MCP
+- **MCP Hosts**: Programs like Claude Desktop, IDEs (VS Code, Cursor, JetBrains, Devin Desktop, Zed, and more), or AI tools that want to access data through MCP
 - **MCP Clients**: Protocol clients that maintain 1:1 connections with servers
 - **MCP Servers**: Lightweight programs that each expose specific capabilities through the standardized Model Context Protocol
 - **Local Data Sources**: Your computer's files, databases, and services that MCP servers can securely access

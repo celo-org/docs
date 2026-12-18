@@ -32,7 +32,7 @@ It uses streamable HTTP, needs no authentication, and exposes three tools:
 | `query_docs_filesystem_celo_docs` | Runs read-only queries against an in-memory filesystem of every docs page |
 | `submit_feedback` | Reports a problem with a page straight to the docs team |
 
-It also serves a **Celo Developer Playbook** skill resource — condensed guidance on deploying contracts, integrating wallets, fee abstraction, running nodes, and governance — which supporting clients load automatically.
+It also serves the `celo` skill as a resource (`mintlify://skills/celo`, the same file as [docs.celo.org/skill.md](https://docs.celo.org/skill.md)): condensed guidance on network setup and RPC, viem, ethers and CLI usage, fee abstraction, x402 and MPP, contract verification and running nodes. Supporting clients load it automatically.
 
 <Note>
   This server answers questions about the **documentation**. To let an assistant read **live chain data** — balances, blocks, governance proposals — use the [Celo MCP Server](/build/agents/mcp/celo-mcp) instead. The two are complementary, and you can run both.
@@ -240,9 +240,6 @@ You can also skip the menu: **append `.md` to any docs URL** to get the Markdown
   </Card>
   <Card title="What is MCP?" icon="plug" href="/build/agents/mcp/index">
     How the Model Context Protocol works and why AI tools use it.
-  </Card>
-  <Card title="Vibe Coding Tools" icon="wand-magic-sparkles" href="/build/agents/vibe-coding">
-    AI-assisted development tools that work well for building on Celo.
   </Card>
 </CardGroup>
 

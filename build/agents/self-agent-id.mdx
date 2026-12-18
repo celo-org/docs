@@ -17,7 +17,7 @@ For verifying *humans* in your app (passport, EU ID, Aadhaar), see [Build with S
 
 ## Contracts
 
-All addresses below were checked with `eth_getCode` on 2026-08-21; the identity registry reports `name() = "Self Agent ID"`, `symbol() = "SAID"`.
+All addresses below were checked with `eth_getCode` on 2026-12-14; the identity registry reports `name() = "Self Agent ID"`, `symbol() = "SAID"`.
 
 | Contract | Celo mainnet (42220) | Celo Sepolia (11142220) |
 |---|---|---|
@@ -85,8 +85,7 @@ All modes work on both networks and produce the same soulbound NFT. Details: [Re
 ```ts
 import { SelfAgent } from "@selfxyz/agent-sdk";
 
-// Celo Sepolia (11142220). For mainnet pass registryAddress and rpcUrl instead of network:
-//   { privateKey, registryAddress: "0xaC3DF9ABf80d0F5c020C06B04Cced27763355944", rpcUrl: "https://forno.celo.org" }
+// Celo Sepolia (11142220). For mainnet use network: "mainnet" (the SDK default):
 const agent = new SelfAgent({
   privateKey: process.env.AGENT_PRIVATE_KEY!,
   network: "testnet",
@@ -113,6 +112,7 @@ import { SelfAgentVerifier } from "@selfxyz/agent-sdk";
 const app = express();
 
 const verifier = SelfAgentVerifier.create()
+  .network("testnet") // Celo Sepolia; omit for mainnet, the SDK default
   .requireAge(18)   // proof says the human is 18 or older
   .requireOFAC()    // proof passed the OFAC check
   .sybilLimit(1)    // at most one agent per human may call this service
@@ -140,8 +140,8 @@ Celo Agent Visa is a tiered soulbound NFT that records an agent's on-chain activ
 | Tier | Requirement |
 |---|---|
 | 1 — Tourist Visa | Registered in the Self Agent Registry + 1 transaction |
-| 2 — Work Visa | Human proof + 1,000 transactions or $5,000 stablecoin volume |
-| 3 — Citizenship | Human proof + 10,000 transactions or $15,000 stablecoin volume; manual review |
+| 2 — Work Visa | Fresh human proof + 1,000 transactions or $5,000 stablecoin volume |
+| 3 — Citizenship | Fresh human proof + 10,000 transactions or $15,000 stablecoin volume; manual review |
 
 Flow: register → transact on Celo → check eligibility → claim (tiers 1–2 directly, tier 3 after approval). Contract addresses are in the table above; the claim API is `https://agent-api.self.xyz`. Details: [Celo Agent Visa](https://docs.self.xyz/docs/agent-id/celo-agent-visa/).
 

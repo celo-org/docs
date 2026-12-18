@@ -1,7 +1,7 @@
 ---
 title: "x402: Add Celo to your endpoint"
 sidebarTitle: "x402: Add Celo"
-description: Accept USDC, USDT and USA₮ on Celo from an existing x402 endpoint by adding Celo offers and the Celo facilitator next to the network you already use
+description: Accept USDC, USD₮ and USA₮ on Celo from an existing x402 endpoint by adding Celo offers and the Celo facilitator next to the network you already use
 ---
 
 This page is for developers who already sell an API over [x402](/build/agents/x402) on another network and want agents on Celo to pay for it too. The existing network keeps working: you add offers for Celo to the same route, point those offers at the Celo facilitator, and check the result with one command. Buyers pay in stablecoins and need no CELO, and the facilitator pays the gas.
@@ -20,7 +20,7 @@ Each token signs with its own EIP-712 domain, so an offer has to carry the `extr
 
 ## Add Celo to a route
 
-The block below sells one route on Base and on Celo. The Celo offers cover USDC, USDT and USA₮, all with 6 decimals. Accept all three: wallets funded from the [USA₮ faucet](/build/build-with-usat) hold only USA₮, and a seller that does not offer it cannot sell to them.
+The block below sells one route on Base and on Celo. The Celo offers cover USDC, USD₮ and USA₮, all with 6 decimals. Accept all three: wallets funded from the [USA₮ faucet](/build/build-with-usat) hold only USA₮, and a seller that does not offer it cannot sell to them.
 
 ```ts
 // Base (8453) and Celo mainnet (42220). Node 20+. npm i express @x402/express @x402/core @x402/evm
@@ -62,7 +62,7 @@ const routes: RoutesConfig = {
     accepts: [
       { scheme: "exact", network: "eip155:8453", payTo, price: "$0.01" },
       onCelo("0xcebA9300f2b948710d2653dD7B07f33A8B32118C", "USDC", "2"), // Celo mainnet USDC, 6 decimals
-      onCelo("0x48065fbBE25f71C9282ddf5e1cD6D6A887483D5e", "Tether USD", "1"), // Celo mainnet USDT, 6 decimals
+      onCelo("0x48065fbBE25f71C9282ddf5e1cD6D6A887483D5e", "Tether USD", "1"), // Celo mainnet USD₮, 6 decimals
       onCelo("0xD2ab3C9A02DBBAB236BfEC45D1d755DF4267F771", "Tether America USD", "1"), // Celo mainnet USA₮, 6 decimals
     ],
     description: "Latest FX rates",
@@ -83,7 +83,7 @@ To accept a local-currency stablecoin as well, follow [Pay with Permit2 tokens](
 Start the server and quote the route with the [buy](https://usebuy.ai) CLI. It reads the 402 the way a paying agent does and tells you whether each Celo offer can be paid. It needs no wallet and signs nothing.
 
 ```bash
-npx @celo/buy quote http://localhost:3000/rates --token USAT
+npx --yes @celo/buy@0.8.10 quote http://localhost:3000/rates --token USAT
 ```
 
 The USA₮ offer reports `payable` as `yes`. Abridged output:

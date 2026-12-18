@@ -122,7 +122,7 @@ To leave the catalog, sign an EIP-712 message with the `payTo` key and post it t
 
 ## Register with agent402.tools
 
-One request lists your origin at once, and Celo has [its own market page](https://agent402.tools/celo) there. The crawler re-probes the x402 surface every 30 minutes and ranks listings by crawl health, then by distinct payers and price. Its own router pays sellers only on chains it holds wallets for, and Celo is not one of them, so buyers pay a Celo-only seller directly rather than through the router.
+One request lists your origin at once, and Celo has [its own market page](https://agent402.tools/celo) there. The crawler re-probes the x402 surface every 30 minutes and ranks listings by how well they match the buyer's task, then by proven on-chain settlement. It lists mainnet routes only. Its router buys from an outside seller only when the buyer asks for one, and pays on the chain the buyer paid on, so it reaches a Celo-only seller when the buyer pays on Celo. It caps new sellers at $0.01 a call on Celo. Check the current rules on its [sell page](https://agent402.tools/sell).
 
 ```bash
 curl -X POST https://agent402.tools/api/index/register \
