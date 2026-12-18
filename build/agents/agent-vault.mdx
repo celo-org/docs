@@ -1,10 +1,14 @@
 ---
 title: "Agent Vault: Payments and Logins for Agents"
 sidebarTitle: "Self: Agent Vault"
-description: Let an agent you build pay at online checkouts, sign in to websites and pay x402 services sold on Buy in stablecoins on Celo, without the agent holding card numbers, passwords or keys
+description: Let an agent you build pay at online checkouts, sign in to websites and pay x402 routes served by buy in stablecoins on Celo, without the agent holding card numbers, passwords or keys
 ---
 
-This page is for developers who build AI agents that must pay a merchant by card, pay for an API in stablecoins on Celo, or sign in to a website. Agent Vault is built by Self Labs, the team behind [Self](/build/build-with-self). It is not a Celo protocol. Its agent wallet pays over [x402](/build/agents/x402) on Celo mainnet without the agent holding a key.
+This page is for developers who build AI agents that must pay a merchant by card, pay for an API in stablecoins on Celo, or sign in to a website. Agent Vault is built by Self Labs, the team behind [Self](/build/build-with-self). It is not a Celo protocol. Its agent wallet pays [x402](/build/agents/x402) routes that [buy](https://usebuy.ai) serves itself, and only those, on Celo mainnet without the agent holding a key.
+
+<Note>
+For now, Agent Vault's wallet pays only the routes [buy](https://usebuy.ai) serves itself: those on `gateway.usebuy.ai` and the VM routes on `usebuy.ai`. It cannot pay a third-party seller listed in the buy catalog, or any other x402 endpoint. To pay those from your own code, use the buy CLI or MCP server; see the [buy guide](/build/agents/buy).
+</Note>
 
 Your agent never holds a card number or a password. It gets mock tokens, fills a checkout or sign-in form in a browser that Agent Vault runs, and Agent Vault replaces each token with the real value as it types, after checking the account holder's rules. A prompt, a log or a model provider's retention then holds only tokens.
 
@@ -25,14 +29,16 @@ For card payments, Agent Vault does not move money. The merchant sees an ordinar
 
 ## Pay x402 services from the agent wallet
 
-Agent Vault creates an onchain wallet for the account holder and pays [x402](/build/agents/x402) services sold on Buy from it for the agent. Only services sold on Buy are supported. Agent Vault holds the wallet's key for the account holder, and only the account holder can withdraw. The agent can spend from the wallet but never gets the key or signs a payment.
+[buy](https://usebuy.ai) is an x402 payment client and pay-per-call API catalog built by Celo. Its gateway at `https://gateway.usebuy.ai` sells API calls, data and compute for USDC, USD₮ or USA₮ on Celo, and holds the upstream providers' credentials, so the caller never handles a third-party API key. The buy catalog also lists [third-party sellers](/build/agents/x402-get-discovered#ask-for-a-listing-in-the-buy-catalog) on their own domains; agents pay those with the buy CLI or MCP server, not from Agent Vault.
+
+Agent Vault creates an onchain wallet for the account holder and pays routes that [buy](https://usebuy.ai) serves itself from it for the agent. Nothing else is supported. Agent Vault holds the wallet's key for the account holder, and only the account holder can withdraw. The agent can spend from the wallet but never gets the key or signs a payment.
 
 - **Network and tokens:** payments run on Celo mainnet in USDC, USD₮ or USA₮, with real funds. The [Wallet](https://docs.agentvault.io/dashboard/wallet) page lists the tokens the wallet accepts.
 - **Fees:** the wallet needs no CELO. A payment costs the wallet no network fee: it signs the payment and the facilitator submits it. A withdrawal's network fee is paid in the token withdrawn.
 - **How the agent pays:** the agent calls the MCP tool `pay_request` with the wallet's handle (`av_wallet_<userId>`, listed under `wallets` in the token catalog) as its `card`. The SDK's `payRequest` and `POST /v1/wallet/pay` on the proxy make the same call. Agent Vault makes the paid request, so the agent never holds the key or a signed payment. Every agent card linked to the wallet applies its limits, merchant list and approvals. See [Wallet payments](https://docs.agentvault.io/mcp/tool-reference#wallet-payments).
-- **What it pays for:** only API calls sold on Buy, a pay-per-call API marketplace. It does not pay other x402 endpoints. To pay any x402 API from your own code, see [buy](/build/agents/buy).
+- **What it pays for:** only routes on [buy](https://usebuy.ai)'s own gateway (`gateway.usebuy.ai`) and buy's VM routes (`usebuy.ai/google/vm` and `usebuy.ai/google/ssh`). Any other host or path is refused with `host_not_allowed`, including third-party sellers in the buy catalog and other x402 endpoints on Celo. To pay any x402 API from your own code, see the [buy guide](/build/agents/buy).
 - **Limits:** the account holder's agent card sets the spending limits, and a payment can wait for approval first, depending on the seller and the card's approval amount. A wallet that no agent card governs has no spending cap: once the account holder approves a seller, it pays that seller any amount. If the account already has an agent card, the wallet starts that way, so give an agent card access to it before funding it.
-- **Final payments:** a payment on Buy cannot be reversed from the Wallet page.
+- **Final payments:** a payment on [buy](https://usebuy.ai) cannot be reversed from the Wallet page.
 
 <Warning>
 Send only the tokens the Wallet page lists, on the network it names. Other tokens sent to the wallet cannot be withdrawn.
@@ -197,7 +203,6 @@ Branch on the error `code`, not the message. The SDK throws `SelfAgentPayError` 
 | Tool reference | [docs.agentvault.io/mcp/tool-reference](https://docs.agentvault.io/mcp/tool-reference) |
 | HTTP API reference | [docs.agentvault.io/reference/http-api](https://docs.agentvault.io/reference/http-api) |
 | Checkout recipe registry (open source) | [GitHub](https://github.com/selfxyz/agent-checkout-skill) |
-| Changelog | [GitHub releases](https://github.com/selfxyz/agent-pay/releases) |
 
 ## Related
 

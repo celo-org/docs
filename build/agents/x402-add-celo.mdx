@@ -80,7 +80,7 @@ To accept a local-currency stablecoin as well, follow [Pay with Permit2 tokens](
 
 ## Check the endpoint
 
-Start the server and quote the route with the [Buy](https://usebuy.ai) CLI. It reads the 402 the way a paying agent does and tells you whether each Celo offer can be paid. It needs no wallet and signs nothing.
+Start the server and quote the route with the [buy](https://usebuy.ai) CLI. It reads the 402 the way a paying agent does and tells you whether each Celo offer can be paid. It needs no wallet and signs nothing.
 
 ```bash
 npx @celo/buy quote http://localhost:3000/rates --token USAT
@@ -98,7 +98,7 @@ The USA₮ offer reports `payable` as `yes`. Abridged output:
 Nothing was signed or paid. To pay: buy curl with the same arguments.
 ```
 
-The count shows 3 offers because the command reads the Celo offers only. Repeat with `--token USDC` and `--token USDT`. A `yes` means the offer matches the network, token and scheme Buy pays with. It does not prove settlement, so make one real payment before you announce the endpoint.
+The count shows 3 offers because the command reads the Celo offers only. Repeat with `--token USDC` and `--token USDT`. A `yes` means the offer matches the network, token and scheme [buy](https://usebuy.ai) pays with. It does not prove settlement, so make one real payment before you announce the endpoint.
 
 ## Keep an upstream API key on the server
 
@@ -144,7 +144,7 @@ app.get("/rates", async (_req, res) => {
 |----------|------|
 | Celo x402 dashboard | [x402.celo.org](https://x402.celo.org/) |
 | Live facilitator config | [x402.celo.org/api/config](https://x402.celo.org/api/config) |
-| Buy CLI on npm | [npmjs.com/package/@celo/buy](https://www.npmjs.com/package/@celo/buy) |
+| buy CLI on npm | [npmjs.com/package/@celo/buy](https://www.npmjs.com/package/@celo/buy) |
 | x402 specification | [github.com/x402-foundation/x402](https://github.com/x402-foundation/x402) |
 
 ## Related

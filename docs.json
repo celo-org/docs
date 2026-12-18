@@ -54,7 +54,7 @@
     "default": "dark"
   },
   "banner": {
-    "content": "🤖 **Agents Open for Business** | Celo’s global hackathon: $5,000 in bounties. Submissions until Dec 7 at 9am GMT. [Register now](https://qrco.de/agentsopenforbusiness)",
+    "content": "📧 Celo Developers newsletter | Hackathons, funding opportunities and ecosystem updates, straight to your inbox. [Subscribe](https://celo-devs.beehiiv.com/subscribe)",
     "dismissible": true
   },
   "fonts": {
@@ -364,7 +364,6 @@
                   "build/tools/oracles/band-protocol",
                   "build/tools/oracles/chainlink-oracles",
                   "build/tools/oracles/redstone",
-                  "build/tools/oracles/supra",
                   "build/tools/oracles/quex-oracles",
                   "build/tools/oracles/dia",
                   "build/tools/oracles/wit-oracle"
@@ -463,6 +462,7 @@
             "group": "Network Notices",
             "pages": [
               "operate/notices/overview",
+              "operate/notices/kulfi-upgrade",
               "operate/notices/op-geth-deprecation",
               "operate/notices/req-resp-cl-sync-deprecation",
               {
@@ -529,6 +529,7 @@
           {
             "group": "Protocol Upgrades",
             "pages": [
+              "operate/specification/upgrades/kulfi",
               "operate/specification/upgrades/jovian",
               "operate/specification/upgrades/jello",
               "operate/specification/upgrades/ice-cream",
@@ -2643,8 +2644,12 @@
       "destination": "/build/tools/oracles/run"
     },
     {
+      "source": "/build/tools/oracles/supra",
+      "destination": "/build/tools/oracles"
+    },
+    {
       "source": "/protocol/oracle/supra",
-      "destination": "/build/tools/oracles/supra"
+      "destination": "/build/tools/oracles"
     },
     {
       "source": "/protocol/pos/epoch-rewards",

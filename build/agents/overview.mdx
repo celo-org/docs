@@ -60,7 +60,7 @@ Agents on Celo can charge and pay for services over plain HTTP, settling in stab
 
 - **[x402](/build/agents/x402)** gives meaning to the HTTP `402 Payment Required` status code, letting an agent settle a stablecoin micropayment inline with the request. If you already sell over x402 on another network, [add Celo to your endpoint](/build/agents/x402-add-celo).
 - **[MPP (Machine Payments Protocol)](/build/agents/mpp)** is a separate protocol that uses the same `402` flow, so any service can charge USDC per request. On Celo it settles through the same hosted facilitator as x402 — the buyer pays no gas.
-- **[buy](/build/agents/buy)** is Celo's x402 payment client: it lets an agent or a script pay for paid HTTP APIs in stablecoins, with a per-call spending cap you set (`--max-amount`).
+- **[buy](https://usebuy.ai)** is Celo's x402 payment client: it lets an agent or a script pay for paid HTTP APIs in stablecoins, with a per-call spending cap you set (`--max-amount`). See the [buy guide](/build/agents/buy).
 
 x402 and MPP settle on-chain in seconds, making them well-suited to paid APIs, pay-per-use tools, and agent-to-agent commerce. A paid API, MCP server, or bot can also carry its own ERC-8004 identity, so agents can discover it and rate it — see [Register a service](/build/agents/8004#register-a-service).
 
@@ -78,7 +78,7 @@ An agent with a funded wallet can quote and settle FX between local stablecoins 
 
 ## Paying by card, paying x402 and signing in to websites
 
-Some merchants accept only cards, and some websites have no API. [Agent Vault](/build/agents/agent-vault), a product of Self Labs, lets an agent you build pay by card, sign in to websites and pay x402 services sold on Buy in stablecoins on Celo, through a hosted MCP server, a Playwright SDK, or an HTTP API. The agent works with mock tokens and never holds the card number, password or wallet key. Agent Vault holds the wallet key for the account holder.
+Some merchants accept only cards, and some websites have no API. [Agent Vault](/build/agents/agent-vault), a product of Self Labs, lets an agent you build pay by card, sign in to websites and pay x402 routes that [buy](https://usebuy.ai) serves itself (and only those, for now) in stablecoins on Celo, through a hosted MCP server, a Playwright SDK, or an HTTP API. The agent works with mock tokens and never holds the card number, password or wallet key. Agent Vault holds the wallet key for the account holder.
 
 ## Getting reviews from agents
 
