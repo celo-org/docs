@@ -1,0 +1,300 @@
+# Monthly check of directory-style pages (ramps, exchanges, wallets, bridges, providers,
+# grants, stablecoins, agent tooling) against their sources of truth.
+#
+# Registry: .github/freshness/pages.yml   Procedure: .github/freshness/RUNBOOK.md
+# Output: a draft PR with source-confirmed updates and an issue with open questions.
+# Nothing merges without review.
+#
+# Two jobs, so the agent never holds a write token:
+#   check    runs the agent with the read-only workflow token. It edits files in the checkout
+#            and writes the PR and issue text to .github/freshness/out/. The job packs the
+#            staged diff and those files into an artifact.
+#   publish  takes the artifact, refuses any path outside the pages the run may touch,
+#            applies the diff on a freshness/<YYYY-MM> branch, runs the registry check, pushes,
+#            and opens the draft PR and the issue with the workflow token.
+# docs-validation.yml runs on the PR: GitHub creates pull_request runs for PRs opened with
+# GITHUB_TOKEN in an approval-required state that anyone with write access starts with one
+# click.
+#
+# One-time setup:
+#   - Repository secret CLAUDE_CODE_OAUTH_TOKEN (present) or ANTHROPIC_API_KEY.
+#   - Optional repository variable FRESHNESS_MAINTAINER = GitHub handle to assign the issue to.
+#   - Before the first scheduled run, dispatch it by hand with one page (pages: learn/ramps.mdx)
+#     and note the turns it used. If the agent hits --max-turns or timeout-minutes, publish
+#     still opens the issue from whatever the agent wrote, and the failure job files an issue.
+name: Docs freshness
+
+on:
+  schedule:
+    - cron: "0 7 1 * *" # 07:00 UTC on the 1st of every month
+  workflow_dispatch:
+    inputs:
+      pages:
+        description: "Space-separated paths to check regardless of due date (empty = all due pages)"
+        required: false
+        default: ""
+      max_pages:
+        description: "Maximum pages to check this run"
+        required: false
+        default: "25"
+
+permissions: {}
+
+concurrency:
+  group: docs-freshness
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: Check pages (read-only agent)
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    permissions:
+      contents: read
+    outputs:
+      run_ym: ${{ steps.dates.outputs.run_ym }}
+      run_month: ${{ steps.dates.outputs.run_month }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0 # the runbook reads git history to order stale pages
+          persist-credentials: false # nothing in this job pushes
+
+      - name: Install Foundry (cast, for on-chain checks)
+        uses: foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf # v1
+
+      - name: Set the run date
+        id: dates
+        run: |
+          echo "RUN_DATE=$(date -u +%F)" >> "$GITHUB_ENV"
+          echo "run_ym=$(date -u +%Y-%m)" >> "$GITHUB_OUTPUT"
+          echo "run_month=$(date -u '+%B %Y')" >> "$GITHUB_OUTPUT"
+          mkdir -p .github/freshness/out
+
+      # CLAUDE_CODE_SUBPROCESS_ENV_SCRUB (next step) needs bubblewrap. The action installs it
+      # only when allowed_non_write_users is set, so install it here, the same way.
+      - name: Install subprocess isolation (bubblewrap)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends bubblewrap socat
+          if [ -f /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]; then
+            sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          fi
+
+      # The agent runs with the workflow's read-only GITHUB_TOKEN (github_token below), so the
+      # Claude GitHub App token is never fetched and nothing the agent can reach writes to the
+      # repository. It edits files and writes its report; the publish job does the rest.
+      # --permission-mode acceptEdits makes --allowedTools a strict list. The agent fetches
+      # links and npm metadata with WebFetch, searches files with the Grep tool, and runs only
+      # git log and cast. It does not run the validators: docs-validation.yml runs them on the
+      # PR, and the publish job runs the registry check before it pushes.
+      - name: Run the freshness check
+        uses: anthropics/claude-code-action@4411a9e9b0283becf4b924f7bce360fd7756c78c # v1.0.290
+        env:
+          # Strips API credentials from the environment of every command the agent runs.
+          # GH_TOKEN and GITHUB_TOKEN stay, by design; here they are the read-only token.
+          CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: "1"
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ github.token }}
+          prompt: |
+            Follow .github/freshness/RUNBOOK.md exactly, in repository ${{ github.repository }}.
+            Read AGENTS.md first.
+            Inputs:
+            - RUN_DATE: ${{ env.RUN_DATE }}
+            - RUN_YM: ${{ steps.dates.outputs.run_ym }}
+            - MONTH: ${{ steps.dates.outputs.run_month }}
+            - FORCE_PAGES: ${{ inputs.pages }}
+            - MAX_PAGES: ${{ inputs.max_pages || '25' }}
+            - OUT_DIR: .github/freshness/out
+            You have no write access to GitHub. Edit files in the checkout and write the report
+            files described in the runbook; a later job commits, pushes and opens the PR and issue.
+            Workflow run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          claude_args: |
+            --model claude-opus-5-5
+            --max-turns 400
+            --permission-mode acceptEdits
+            --disallowedTools
+              "Read(//proc/**)" "Read(**/.git/config)" "Read(/${{ runner.temp }}/**)"
+              "Edit(**/.git/**)" "Write(**/.git/**)" "Edit(~/.*)" "Edit(~/.*/**)" "Write(~/.*)" "Write(~/.*/**)"
+              "Bash(git remote:*)" "Bash(git config:*)" "Bash(git * --output*)" "Bash(echo:*)"
+            --allowedTools
+              "Read" "Edit" "Write" "Glob" "Grep" "WebFetch" "WebSearch"
+              "Bash(git log:*)" "Bash(git status)"
+              "Bash(cast call:*)" "Bash(cast code:*)"
+
+      # Everything the publish job needs: the staged diff of the checkout (without the report
+      # directory) and the report files. An empty patch means no page changed.
+      - name: Collect the diff and the report
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/freshness"
+          git add -A -- . ':!.github/freshness/out'
+          git diff --cached --binary > "$RUNNER_TEMP/freshness/changes.patch"
+          for f in pr-title.txt pr-body.md issue-title.txt issue-body.md; do
+            if [ -s ".github/freshness/out/$f" ]; then
+              cp ".github/freshness/out/$f" "$RUNNER_TEMP/freshness/$f"
+            fi
+          done
+          echo "patch: $(wc -c < "$RUNNER_TEMP/freshness/changes.patch") bytes"
+          ls -l "$RUNNER_TEMP/freshness"
+
+      - name: Upload the run's output
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: freshness-${{ github.run_id }}
+          path: ${{ runner.temp }}/freshness/
+          if-no-files-found: error
+          retention-days: 14
+
+  publish:
+    name: Open the draft PR and the issue
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RUN_YM: ${{ needs.check.outputs.run_ym }}
+      MONTH: ${{ needs.check.outputs.run_month }}
+      BRANCH: freshness/${{ needs.check.outputs.run_ym }}
+      MAINTAINER: ${{ vars.FRESHNESS_MAINTAINER }}
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Download the run's output
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: freshness-${{ github.run_id }}
+          path: ${{ runner.temp }}/freshness/
+
+      # The only files a freshness run may change. Anything else in the patch fails the job
+      # before it is applied: this is what keeps a prompt-injected agent from editing a
+      # workflow, a script or the registry check.
+      - name: Check the patch touches only pages and the registry
+        id: paths
+        run: |
+          set -euo pipefail
+          PATCH="$RUNNER_TEMP/freshness/changes.patch"
+          if [ ! -s "$PATCH" ]; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "No page changed this run."
+            exit 0
+          fi
+          bad=0
+          while IFS=$'\t' read -r _ _ path; do
+            case "$path" in
+              .github/freshness/pages.yml|AGENTS.md) ;;
+              *.mdx) case "$path" in .*|*/.*) bad=1; echo "refused: $path";; esac ;;
+              *) bad=1; echo "refused: $path" ;;
+            esac
+          done < <(git apply --numstat "$PATCH")
+          if [ "$bad" -ne 0 ]; then
+            echo "The patch changes files outside the allowed set; not publishing." >&2
+            exit 1
+          fi
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+          git apply --numstat "$PATCH"
+
+      - name: Setup Python (for the registry check)
+        if: steps.paths.outputs.changed == 'true'
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+
+      # A re-run in the same month adds a commit to the month's branch and PR instead of
+      # opening a second one.
+      - name: Apply the patch on the freshness branch and push
+        if: steps.paths.outputs.changed == 'true'
+        run: |
+          set -euo pipefail
+          python -m pip install -q "pyyaml==6.0.4"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git ls-remote --exit-code --heads origin "$BRANCH" >/dev/null; then
+            git fetch origin "$BRANCH"
+            git checkout -B "$BRANCH" "origin/$BRANCH"
+          else
+            git checkout -b "$BRANCH"
+          fi
+          git apply --index "$RUNNER_TEMP/freshness/changes.patch"
+          python .github/freshness/check_registry.py
+          git commit -m "docs: monthly freshness refresh $RUN_YM"
+          git push -u origin "$BRANCH"
+
+      - name: Open or update the draft PR
+        if: steps.paths.outputs.changed == 'true'
+        id: pr
+        run: |
+          set -euo pipefail
+          OUT="$RUNNER_TEMP/freshness"
+          TITLE="docs: monthly freshness refresh ($MONTH)"
+          [ -s "$OUT/pr-title.txt" ] && TITLE="$(head -c 200 "$OUT/pr-title.txt")"
+          if [ ! -s "$OUT/pr-body.md" ]; then
+            printf 'Monthly check of directory-style pages against their sources (.github/freshness/RUNBOOK.md).\n\nThe agent left no PR body; see the workflow run.\n' > "$OUT/pr-body.md"
+          fi
+          printf '\n\nWorkflow run: %s/%s/actions/runs/%s\n' "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" >> "$OUT/pr-body.md"
+          EXISTING="$(gh pr list --repo "$GITHUB_REPOSITORY" --head "$BRANCH" --base main --state open --json number --jq '.[0].number // empty')"
+          if [ -n "$EXISTING" ]; then
+            gh pr comment "$EXISTING" --repo "$GITHUB_REPOSITORY" --body-file "$OUT/pr-body.md"
+            echo "number=$EXISTING" >> "$GITHUB_OUTPUT"
+          else
+            URL="$(gh pr create --repo "$GITHUB_REPOSITORY" --draft --base main --head "$BRANCH" --title "$TITLE" --body-file "$OUT/pr-body.md")"
+            echo "number=${URL##*/}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Open or update the questions issue
+        run: |
+          set -euo pipefail
+          OUT="$RUNNER_TEMP/freshness"
+          TITLE="Docs freshness: open questions ($MONTH)"
+          [ -s "$OUT/issue-title.txt" ] && TITLE="$(head -c 200 "$OUT/issue-title.txt")"
+          if [ ! -s "$OUT/issue-body.md" ]; then
+            printf 'The freshness run finished without writing an issue body. Check the workflow run.\n' > "$OUT/issue-body.md"
+          fi
+          if [ -n "${{ steps.pr.outputs.number }}" ]; then
+            printf '\nPull request: #%s\n' "${{ steps.pr.outputs.number }}" >> "$OUT/issue-body.md"
+          fi
+          printf '\nWorkflow run: %s/%s/actions/runs/%s\n' "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" >> "$OUT/issue-body.md"
+          # shellcheck disable=SC2016 # $t is a jq variable
+          EXISTING="$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "in:title \"$TITLE\"" --json number,title --jq --arg t "$TITLE" '[.[]|select(.title==$t)][0].number // empty')"
+          if [ -n "$EXISTING" ]; then
+            gh issue comment "$EXISTING" --repo "$GITHUB_REPOSITORY" --body-file "$OUT/issue-body.md"
+          else
+            ARGS=(--repo "$GITHUB_REPOSITORY" --title "$TITLE" --body-file "$OUT/issue-body.md" --label documentation)
+            [ -n "$MAINTAINER" ] && ARGS+=(--assignee "$MAINTAINER")
+            gh issue create "${ARGS[@]}"
+          fi
+
+  report-failure:
+    name: File an issue if the run failed
+    needs: [check, publish]
+    if: failure()
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Open the failure issue
+        run: |
+          set -euo pipefail
+          TITLE="Docs freshness: run failed ($(date -u +%Y-%m))"
+          BODY="The monthly freshness run did not finish. Check the workflow run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          # shellcheck disable=SC2016 # $t is a jq variable
+          EXISTING="$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "in:title \"$TITLE\"" --json number,title --jq --arg t "$TITLE" '[.[]|select(.title==$t)][0].number // empty')"
+          if [ -n "$EXISTING" ]; then
+            gh issue comment "$EXISTING" --repo "$GITHUB_REPOSITORY" --body "$BODY"
+          else
+            ARGS=(--repo "$GITHUB_REPOSITORY" --title "$TITLE" --body "$BODY" --label documentation)
+            [ -n "${{ vars.FRESHNESS_MAINTAINER }}" ] && ARGS+=(--assignee "${{ vars.FRESHNESS_MAINTAINER }}")
+            gh issue create "${ARGS[@]}"
+          fi
