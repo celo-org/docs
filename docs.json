@@ -54,7 +54,7 @@
     "default": "dark"
   },
   "banner": {
-    "content": "🤖 **Agents Open for Business** | Celo’s global hackathon: $5,000 in bounties. Submissions until Dec 7 at 9am GMT. [Register now](https://qrco.de/agentsopenforbusiness)",
+    "content": "📧 Celo Developers newsletter | Hackathons, funding opportunities and ecosystem updates, straight to your inbox. [Subscribe](https://celo-devs.beehiiv.com/subscribe)",
     "dismissible": true
   },
   "fonts": {
