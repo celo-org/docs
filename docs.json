@@ -54,7 +54,7 @@
     "default": "dark"
   },
   "banner": {
-    "content": "📧 Celo Devs newsletter | Hackathons, funding opportunities and ecosystem updates, straight to your inbox. [Subscribe](https://celo-devs.beehiiv.com/subscribe)",
+    "content": "📧 Celo Developers newsletter | Hackathons, funding opportunities and ecosystem updates, straight to your inbox. [Subscribe](https://celo-devs.beehiiv.com/subscribe)",
     "dismissible": true
   },
   "fonts": {
