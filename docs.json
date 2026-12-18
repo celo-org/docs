@@ -364,7 +364,6 @@
                   "build/tools/oracles/band-protocol",
                   "build/tools/oracles/chainlink-oracles",
                   "build/tools/oracles/redstone",
-                  "build/tools/oracles/supra",
                   "build/tools/oracles/quex-oracles",
                   "build/tools/oracles/dia",
                   "build/tools/oracles/wit-oracle"
@@ -2645,8 +2644,12 @@
       "destination": "/build/tools/oracles/run"
     },
     {
+      "source": "/build/tools/oracles/supra",
+      "destination": "/build/tools/oracles"
+    },
+    {
       "source": "/protocol/oracle/supra",
-      "destination": "/build/tools/oracles/supra"
+      "destination": "/build/tools/oracles"
     },
     {
       "source": "/protocol/pos/epoch-rewards",
