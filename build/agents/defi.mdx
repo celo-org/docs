@@ -86,7 +86,7 @@ Every write above is a normal Celo transaction, so the agent sets `feeCurrency` 
 ## Guardrails
 
 - **Simulate before you sign.** Run `eth_call` or viem's `simulateContract` with the exact calldata. A revert in simulation costs nothing; a revert onchain costs gas and a quote.
-- **Cap spend in code.** Enforce a per-transaction maximum and a daily maximum on the agent side, independent of what the model decides. [buy](/build/agents/buy) does this for x402 with `--max-amount`; do the same for DeFi calls.
+- **Cap spend in code.** Enforce a per-transaction maximum and a daily maximum on the agent side, independent of what the model decides. [buy](https://usebuy.ai) does this for x402 with `--max-amount` (see the [buy guide](/build/agents/buy)); do the same for DeFi calls.
 - **Use a dedicated key with limited funds.** The agent's account holds what it may lose. Top it up from a treasury it cannot sign for.
 - **Bound price and time.** Reject a quote whose rate deviates more than your threshold from the preview or an oracle, and never broadcast after `expiresAt`.
 - **Handle `no_quote` and partial liquidity.** Textile quotes are all-or-nothing. Retry with a smaller size or split the order.
