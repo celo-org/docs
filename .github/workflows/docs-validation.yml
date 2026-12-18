@@ -35,7 +35,9 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v7
         with:
-          node-version: "26"
+          # CVE-2026-143945: earlier Node 26 releases corrupt memory on malformed JSON.
+          # Pin the patched version so setup-node cannot reuse a vulnerable cached 26.x.
+          node-version: "26.15.1"
 
       # Runs first: a docs.json schema error (e.g. a duplicate redirect source)
       # otherwise surfaces as unrelated broken links in the next step.
