@@ -14,6 +14,13 @@ Be sure you understand and review the risks when bridging assets between chains.
 
 ## Bridging to and from Celo
 
+### Compare the cost of bridging USDC to Celo
+
+1. Check that the receiving app accepts USDC on Celo. Match the destination token address to the Celo entry in [Circle's USDC contract list](https://developers.circle.com/stablecoins/usdc-contract-addresses). The symbol alone can refer to several tokens.
+2. Select the same source network, destination and amount for each quote. For example, [Bitpont's Ethereum to Celo USDC selector](https://www.bitpont.com/bridge/ethereum/usdc/evm-42220/usdc/) shows both token addresses before you connect a wallet.
+3. Subtract the quoted output from the amount you send. For example, if you send 100 USDC and the quote shows 99.70 USDC after fees, the difference is 0.30 USDC. Count fees included in that difference only once. Account separately for any source network gas for token approval and transfer.
+4. Check the recipient and minimum received before signing. Confirm that the funds arrive on Celo before treating the transfer as complete.
+
 ### Popular bridges
 
 - [Squid Router V2](https://app.squidrouter.com/?chains=10%2C42220&tokens=0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee%2C0x471ece3750da237f93b8e339c536989b8978a438)
