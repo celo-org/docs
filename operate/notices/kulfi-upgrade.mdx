@@ -8,8 +8,8 @@ This page is for node operators, bridges, exchanges, relayers, indexers, explore
 <Note>
 Kulfi activates on Celo about 15 to 25 minutes after the L1 upgrade transaction executes, not at a set timestamp. The legacy withdrawal cutoff is at least 10 days before the pause. The mainnet dates are tentative.
 
-- Celo Sepolia: start legacy CELO withdrawals before January 3, 2027 (cutoff), finalize them on Ethereum before January 13, 2027, pause and L1 upgrade transaction on January 13, 2027, expected pause length 3 hours
-- Mainnet: start legacy CELO withdrawals before January 15, 2027 (cutoff), finalize them on Ethereum before January 25, 2027, pause and L1 upgrade transaction tentatively on January 25, 2027, expected pause length 3 hours
+- Celo Sepolia: start legacy CELO withdrawals before January 2, 2027, 00:00 UTC (cutoff), finalize them on Ethereum before January 12, 2027, 00:00 UTC, pause and L1 upgrade transaction on January 13, 2027, expected pause length 3 hours
+- Mainnet: start legacy CELO withdrawals before January 14, 2027, 00:00 UTC (cutoff), finalize them on Ethereum before January 24, 2027, 00:00 UTC, pause and L1 upgrade transaction tentatively on January 25, 2027, expected pause length 3 hours
 </Note>
 
 <Warning>
@@ -96,7 +96,7 @@ If activation fails, Celo keeps producing blocks under the legacy rules and the 
 
 Legacy CELO withdrawals:
 
-- Finalizing takes time. A withdrawal can be proven once a dispute game covers its L2 block, which is usually within an hour. It can be finalized at the earliest 7 days after the proof, or up to about 8 days after the dispute game was created if someone challenges that game. This holds on both Celo mainnet and Celo Sepolia. The 10 days between the cutoff and the pause cover this with about 2 days to spare. Prove every legacy withdrawal as soon as you can, because the 7 days count from the proof, and finalize it as soon as it is ready.
+- Finalizing takes time. A withdrawal can be proven once a dispute game covers its L2 block, which is usually within an hour. It can be finalized at the earliest 7 days after the proof, or up to about 8 days after the dispute game was created if someone challenges that game. This holds on both Celo mainnet and Celo Sepolia. The minimum of 10 days between the cutoff and the pause covers this with about 2 days to spare. Prove every legacy withdrawal as soon as you can, because the 7 days count from the proof, and finalize it as soon as it is ready.
 - From the upgrade transaction on, `OptimismPortal2` rejects proving or finalizing any withdrawal that carries CELO as `value`, which is every legacy CELO withdrawal. The native CELO of an unfinished legacy withdrawal stays in `L2ToL1MessagePasser` on Celo.
 - Legacy withdrawals with no `value`, such as messages and other ERC-20 withdrawals, can still be proven and finalized after the unpause.
 
