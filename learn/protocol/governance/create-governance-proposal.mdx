@@ -1,6 +1,6 @@
 ---
 title: Create a Governance Proposal
-description: How to Create a Proposal in Celo Governance - A Detailed Guide
+description: A detailed guide to creating a proposal in Celo governance.
 ---
 
 How to create a governance proposal and get it through the governance process.
@@ -16,8 +16,8 @@ For a detailed explanation of the entire governance process, and to view the lat
 Before creating a Celo governance proposal, ensure you have:
 
 1. **[Celo CLI](/cli) Knowledge:** Familiarity with the Celo Command Line Interface for network interaction and proposal submission.
-2. **10,000 CELO:** Required minimum for proposal submission. This deposit is refunded if the proposal reaches Approval stage, but forfeited if the proposal expires after 4 weeks in queue.
-3. **Multi-Signature Wallet:** Required for treasury fund requests. Multisig signers should self-identify on the Forum post to demonstrate oversight and build community trust.
+2. **10,000 CELO:** Required minimum for proposal submission. This deposit is refunded when the proposal is dequeued, but forfeited if the proposal expires after 4 weeks in queue.
+3. **Multi-Signature Wallet:** Required for treasury fund requests. Multisig signers should identify themselves in the forum post to demonstrate oversight and build community trust.
 
 ## Life cycle of a proposal on Celo
 
@@ -32,7 +32,7 @@ The initial phase in the lifecycle of a governance proposal is the drafting stag
 
 Setting up a secure multisig wallet is recommended for proposals requesting funds, as it ensures enhanced security and trust within the community.
 
-### Step 2: Posting the proposal on Celo Forum
+### Step 2: Posting the proposal on the Celo Forum
 
 Once your proposal is drafted, post it on the [Celo Forum](https://forum.celo.org/c/governance/12) to initiate community discussion. This post should:
 
@@ -46,20 +46,20 @@ Once your proposal is drafted, post it on the [Celo Forum](https://forum.celo.or
 
 To further socialize your proposal, apply to present it during the Celo Governance Community Call by:
 
-- **Booking a Slot**: Comment on the [celo-org/governance](https://github.com/celo-org/governance) repository issue for the next upcoming Governance call to reserve your presentation slot.
-- **Join a Governance Call Discussion**: Discuss your proposal in depth and answer questions from the community and approvers.
+- **Booking a Slot**: Comment on the [celo-org/governance](https://github.com/celo-org/governance) repository issue for the next Governance Call to reserve your presentation slot.
+- **Joining the Governance Call Discussion**: Discuss your proposal in depth and answer questions from the community and approvers.
 
 ### Step 4: Publishing the proposal on GitHub
 
-After refining your proposal through community feedback, the next step is to formalize it by publishing on GitHub. This involves:
+After refining your proposal through community feedback, the next step is to formalize it by publishing it on GitHub. This involves:
 
-- **Create a Pull Request (PR)**: Submit your proposal as a PR to the [celo-org/governance](https://github.com/celo-org/governance) repository. This should include the proposal in markdown format and any associated code in a JSON file. Review previous proposal that are similar to your proposal for hints on how the code should be structured.
-- **Celo Governance Proposal (CGP) Editors' Review**: CGP editors will review your submission to ensure it meets the required standards and provide feedback or request changes if necessary. The CGP Editors will assign an id.
-- **Acceptance of PR**: Once the CGP editors approve the PR, it signals that your proposal is ready to be submitted on-chain.
+- **Create a Pull Request (PR)**: Submit your proposal as a PR to the [celo-org/governance](https://github.com/celo-org/governance) repository. This should include the proposal in markdown format and any associated code in a JSON file. Review previous proposals similar to yours for hints on how the code should be structured.
+- **Governance Guardians' Review**: The Celo Governance Guardians (formerly CGP Editors) will review your submission to ensure it meets the required standards and provide feedback or request changes if necessary. The CGP number is the next consecutive number, set by the proposer in the pull request.
+- **Acceptance of PR**: Once the Governance Guardians approve the PR, it signals that your proposal is ready to be submitted on-chain.
 - **On-chain Submission**: Accepted proposals can then be submitted on-chain through the Celo CLI for formal voting by the community.
 
 <Danger>
-Wait for PRs to be merged on proposals prior to submitting on chain!
+Wait for your proposal PR to be merged before submitting it on-chain.
 </Danger>
 
 ### Step 5: Formal proposal submission on-chain
@@ -74,35 +74,37 @@ It is best to ensure all details are correct before submission.
 
 After submission, your proposal enters the voting phase, which consists of:
 
-- **Upvoting**: If multiple proposals are submitted at the same time in a 24 hour period, then they must receive upvotes. Anyone, including yourself, can upvote proposals. The highest upvoted proposal moves automatically to the Referendum stage.
-- **Approval Voting**: Approvers review the proposal for any security risks or potential harm to the network. They may follow up with questions so ensure you are easy to contact via your profile on forum or via a connection with a CGP Editor.
-- **Referendum Voting**: Once a proposal is in Referendum stage, all CELO holders may vote on the proposal. They can vote YES to support the proposal, NO to reject the proposal, and ABSTAIN to acknowledge but defer the vote to the remaining community.
-- **Quorum**: For a proposal to pass successfully, the total number of CELO voted must meet or exceed Quorum. YES, NO, and ABSTAIN votes all count towards quorum. A successfully proposal must receive a 60% majority of votes above quorum. Quorum needed for proposals is dynamic and depends on previous number of votes on recent proposals.
-- **Conclusion**: Approvers have until the proposal’s deadline to approve any passing proposals. Once approved, YES votes exceed 60% of necessary quorum, then they may be Executed.
+- **Upvoting**: If more than three proposals are waiting in the queue, they need upvotes to be dequeued. Anyone, including yourself, can upvote proposals. Once per day, up to three proposals with the most upvotes are dequeued and move to the Referendum stage.
+- **Approval**: The Approvers (a 3-of-14 multisig) review the proposal for security risks or potential harm to the network, and approve it with a signed transaction. Approval can happen during the Referendum or Execution stage and is required before the proposal can be executed. Approvers may follow up with questions, so make sure you are easy to contact through your forum profile or through a Governance Guardian.
+- **Referendum Voting**: Once a proposal is in the Referendum stage, all Locked CELO holders may vote on it. They can vote YES to support the proposal, NO to reject the proposal, and ABSTAIN to acknowledge but defer the vote to the remaining community.
+- **Quorum**: For a proposal to pass successfully, the total amount of Locked CELO voted must meet or exceed quorum. YES, NO, and ABSTAIN votes all count towards quorum. A successful proposal must also reach a minimum share of YES votes. The Governance constitution sets that threshold for each contract and function a proposal calls, from 50% (the default) up to 90%, and every transaction in the proposal must meet its own threshold, so the strictest one applies. For example, a CELO transfer from the Community Fund needs 60%, and upgrading a core contract needs 90%. The quorum is dynamic and depends on participation in recent proposals.
+- **Conclusion**: Approvers have until the proposal's deadline to approve any passing proposals. Once a passing proposal is approved, it may be executed.
 
 <Note>
-The **approval voting** and **referendum voting** phases run in parallel. This means that the community can vote before the proposal is approved—approval is still necessary.
+**Approval** and the **referendum** run in parallel. The community can vote before the proposal is approved, but approval is still required before execution.
 </Note>
 
 ### Step 7: Execution
 
 If the proposal passes the voting phase, it moves to execution. This involves enacting the changes or transferring the funds as outlined in the proposal. Detailed steps for execution will be provided in a subsequent section.
 
-By following these steps, your proposal will go through the necessary stages from conception to execution in the Celo governance process. Proposals must be executed within 3 days from the referendum stage or they will be rejected automatically by the system.
+By following these steps, your proposal will go through the necessary stages from conception to execution in the Celo governance process. Proposals must be executed within 3 days after the referendum ends, or they expire.
 
-<Note>
-Warning: Anyone on the network can execute a successful proposal at any time.
-</Note>
+<Warning>
+Anyone on the network can execute a successful proposal during the Execution stage.
+</Warning>
 
 ## Creating on-chain proposal
 
 ### Step 1: Create the proposal file (mainnet.json)
 
-Create a folder named after your proposal number (e.g., `cgp-0123`) inside the CGPs folder of the [Governance repository](https://github.com/celo-org/governance/). Within this folder, create a file called `mainnet.json`. 
+Create a folder named after your proposal number (e.g., `cgp-0123`) inside the CGPs folder of the [Governance repository](https://github.com/celo-org/governance/). Within this folder, create a file called `mainnet.json`.
 
 **Note:** Your proposal PR should be merged or pending merge before proceeding. You can reference [this example](https://github.com/celo-org/governance/blob/main/CGPs/cgp-0075/mainet.json) for the proper file structure.
 
-Inside this file, paste the following content:
+Inside this file, paste the content that matches your request.
+
+If you are requesting CELO from the Community Fund:
 
 ```json
 [
@@ -118,77 +120,73 @@ Inside this file, paste the following content:
 ]
 ```
 
-<Note>
-💡 If requesting funds from Treasury
-</Note>
+If you are requesting USDm from the Community Fund:
 
 ```json
-{
-    "contract": "StableToken",
-    "address": "0x765DE816845861e75A25fCA122bb6898B8B1282a",
-    "function": "increaseAllowance",
-    "args": [
-      "0x71f433514957d00287A9d33Da759f1e0C1732381",
-      "1700000000000000000000000"
-    ],
-    "value": "0"
-  }
+[
+ {
+  "contract": "StableToken",
+  "address": "0x765DE816845861e75A25fCA122bb6898B8B1282a",
+  "function": "increaseAllowance",
+  "args": [
+   "0x71f433514957d00287A9d33Da759f1e0C1732381",
+   "1700000000000000000000000"
+  ],
+  "value": "0"
+ }
+]
 ```
 
-<Note>
-💡 If making contract call from Governance Contract
-</Note>
-
-Make sure to replace your address and the amount of CELO you want to approve. Save this file and add it to CGPs folder in the Governance repository.
+Replace the address with the one that will receive the funds and the amount with the amount you are requesting, in wei. Save this file and add it to the CGPs folder in the Governance repository.
 
 ### Step 2: Submit the proposal on-chain
 
-After your PR is merged, we can submit the proposal on-chain.
+After your PR is merged, you can submit the proposal on-chain.
 
 #### Step 2.1: Install celocli
 
-In your terminal, run the following command to install the [Celo CLI](/cli):
+In your terminal, run the following command to install the [Celo CLI](/cli):
 
 ```bash
 npm install -g @celo/celocli
 ```
 
-#### Step 2.2: Target the json file
+#### Step 2.2: Target the JSON file
 
-We will submit the proposal using the `mainnet.json` file you created earlier. To do this, in your terminal:
+We will submit the proposal using the `mainnet.json` file you created earlier. To do this, in your terminal:
 
 ```bash
-cd governance // repository folder
+cd governance  # repository folder
 cd CGPs
-cd cgp-(your proposal number)
+cd cgp-<YOUR_CGP_NUMBER>
 cat mainnet.json
 ```
 
-Once you see the content of your `mainnet.json`  file in the terminal output, you can submit the proposal using:
+Once you see the content of your `mainnet.json` file in the terminal output, you can submit the proposal using:
 
 ```bash
-celocli governance:propose --jsonTransactions=mainnet.json  --deposit=10000e18 --descriptionURL=https://github.com/celo-org/governance/blob/main/CGPs/cgp-<YOUR_PROPOSAL_ID_IN_GITHUB>.md --from=<YOUR_ADDRESS> --privateKey=<PRIVATE_KEY>
+celocli governance:propose --jsonTransactions=mainnet.json --deposit=10000e18 --descriptionURL=https://github.com/celo-org/governance/blob/main/CGPs/cgp-<YOUR_CGP_NUMBER>.md --from=<YOUR_ADDRESS> --useLedger
 ```
 
-Replace the --descriptionURL, --from fields with your proposal Github file URL.
+Replace `<YOUR_CGP_NUMBER>` with your CGP number and `<YOUR_ADDRESS>` with your address.
 
 <Note>
-💡 Note that 10,000 CELO tokens are required inthe account to submit a proposal. This amount will be refunded to the proposer if the proposal reaches the Approval stage. If a proposal has been on the queue for for more than 4 weeks, it expires and the deposit is forfeited.
+💡 Note that 10,000 CELO tokens are required in the account to submit a proposal. This amount will be refunded to the proposer when the proposal is dequeued. If a proposal has been in the queue for more than 4 weeks, it expires and the deposit is forfeited.
 </Note>
 
 <Note>
-💡 You can see your proposal ID in the terminal output. Save this ID for future use. To see you proposal in detail, run the following command in your terminal: `celocli governance:show --proposalID <number>`
+💡 You can see your proposal ID in the terminal output. Save this ID for future use. To see your proposal in detail, run the following command in your terminal: `celocli governance:show --proposalID <number>`
 </Note>
 
 ### Step 3: Execute the proposal
 
-Once the proposal passes the series of votes, you need to execute it. Connect your ledger to your computer and run the following command in your terminal:
+Once the proposal passes the series of votes, you need to execute it. Connect your Ledger to your computer and run the following command in your terminal:
 
 ```bash
-celocli governance:execute --proposalID <number>  --from=<address> --privateKey=<PRIVATE_KEY>
+celocli governance:execute --proposalID <number> --from=<address> --useLedger
 ```
 
-Replace `number` with the proposal ID.
+Replace `<number>` with the proposal ID and `<address>` with your address.
 
 ## Best practices for creating a proposal
 
@@ -212,32 +210,32 @@ Each of these elements is important for navigating the governance calls effectiv
 
 1. **What is a multisig wallet, and why is it recommended for proposals?**
     - A multisig wallet requires multiple signatures to authorize transactions, providing increased security and trust for proposals involving treasury funds.
-2. **Who are the Governance approvers?**
-    - Governance approvers are individuals or entities with the authority to review and approve proposals before they go to a community vote, ensuring they meet certain criteria and standards.
-3. **Who are the CGP editors?**
-    - CGP (Celo Governance Proposal) editors are responsible for reviewing and managing the content of governance proposals submitted on GitHub to ensure clarity, completeness, and adherence to the format.
-4. **How to reach CGP editors?**
-    - To reach CGP editors, you can use the [Discord](https://discord.com/invite/celo) channel. They are available to assist with questions and provide guidance on the proposal process.
+2. **Who are the Governance Approvers?**
+    - The Approvers are the members of a 3-of-14 multisig. They review proposals and must approve a proposal before it can be executed. Approval can happen during the Referendum or Execution stage.
+3. **Who are the Governance Guardians?**
+    - The Celo Governance Guardians (formerly CGP Editors) are responsible for reviewing and managing the content of governance proposals submitted on GitHub to ensure clarity, completeness, and adherence to the format.
+4. **How can I reach the Governance Guardians?**
+    - To reach the Governance Guardians, you can use the [Discord](https://discord.com/invite/celo) channel. They are available to assist with questions and provide guidance on the proposal process.
 5. **Can I submit the proposal again?**
     - If a proposal is rejected or needs significant revisions, it may be resubmitted after addressing the community's feedback and making necessary adjustments.
 6. **What if I made a mistake in the proposal?**
-    - If you discover a mistake in your proposal, it's important to communicate this to the community and CGP editors as soon as possible. Depending on the stage of the proposal, you may need to withdraw and resubmit it with corrections.
+    - If you discover a mistake in your proposal, it's important to communicate this to the community and the Governance Guardians as soon as possible. Depending on the stage of the proposal, you may need to withdraw and resubmit it with corrections.
 
-## How to create multisig with Safe and withdraw fund from treasury?
+## How to withdraw funds from the Community Fund with a Safe multisig
 
 ### Step 1: Log in to your Safe
 
-Log in and click `New Transaction` on the left hand side of the page. This wil bring up a modal, click `Contract Interation`.
+Log in and click `New Transaction` on the left-hand side of the page. This will bring up a modal; click `Contract Interaction`.
 
-> Note: Don't use [https://safe.celo.org/](https://safe.celo.org/) as it is not officilly supported. Use official Safe at - [https://safe.global/](https://safe.global/)
+> Note: Don't use [https://safe.celo.org/](https://safe.celo.org/), as it is not officially supported. Use the official Safe app at [https://app.safe.global/](https://app.safe.global/).
 
 <Frame>
 ![Governance Safe Creation process step 1](/img/building/governance/governance-safe-multisig-01.png)
 </Frame>
 
-### Step 2: Enter ABI
+### Step 2: Enter the Contract Address
 
-Enter the Celo Proxy Address.
+Enter the CELO token proxy address.
 
 <Frame>
 ![Governance Safe Creation process step 2](/img/building/governance/governance-safe-multisig-2.png)
@@ -245,14 +243,14 @@ Enter the Celo Proxy Address.
 
 ### Step 3: Change the ABI to the CELO contract
 
-Step 2 will auto populate the ABI with the proxy ABI. We will want to change that to the actual CELO ERC20 ABI to access the transferFrom function
+Step 2 will auto-populate the ABI with the proxy ABI. Change it to the CELO ERC-20 ABI to access the `transferFrom` function.
 
 > For the image below
 >
-> 1. This is the Celo Token Proxy Address(0x471ece3750da237f93b8e339c536989b8978a438)
-> 2. The ABI of the CELO Token Contract
-> 3. This is where our contract interaction is being sent to and this will be the CELO Token proxy.
-> 4. The method we want to interact with(We specify the transferFrom)
+> 1. The CELO token proxy address (`0x471EcE3750Da237f93B8E339c536989b8978a438`).
+> 2. The ABI of the CELO token contract.
+> 3. Where the contract interaction is sent: the CELO token proxy.
+> 4. The method to call (`transferFrom`).
 
 <Frame>
 ![Governance Safe Creation process step 3](/img/building/governance/governance-safe-multisig-3.png)
@@ -260,15 +258,15 @@ Step 2 will auto populate the ABI with the proxy ABI. We will want to change tha
 
 ### Step 4: Fill in the appropriate addresses
 
-You will now need to add the addresses you are wishing to interact with
+Add the addresses for the transfer.
 
 > For the image below:
 >
 >
-> 5. from(address): This is the Celo Governance Contract(0xD533Ca259b330c7A88f74E000a3FaEa2d63B7972)
-> 6. to(address): This is the address you are wishing to transfer funds from the Governance contract to. It could be the multisig you are using to do this interaction from or any other address.
-> 7. value(uint256)*: The wei amount of funds you are wishing to transfer. eg 1 CELO = 10 ** 18.
-> You can use [this](https://eth-converter.com/) webpage to easily convert CELO to the wei value.
+> 5. `from (address)`: the Celo Governance contract (`0xD533Ca259b330c7A88f74E000a3FaEa2d63B7972`).
+> 6. `to (address)`: the address that will receive the funds from the Governance contract. It could be the multisig you are using to do this interaction from or any other address.
+> 7. `value (uint256)`: the amount to transfer, in wei. For example, 1 CELO = 10^18 wei.
+> You can use [this](https://eth-converter.com/) webpage to easily convert CELO to the wei value.
 
 <Frame>
 ![Governance Safe Creation process step 4](/img/building/governance/governance-safe-multisig-4.png)
@@ -276,4 +274,4 @@ You will now need to add the addresses you are wishing to interact with
 
 ### Step 5: Create transaction
 
-Click `Add Transaction`, and after that other multisig signers will need to confirm the transaction. Once the required number of signers have confirmed the transaction, it will be executed. You can also add a description to the transaction to help other signers understand the purpose of the transaction.
+Click `Add Transaction`, and after that other multisig signers will need to confirm the transaction. Once the required number of signers has confirmed the transaction, it will be executed. You can also add a description to the transaction to help other signers understand the purpose of the transaction.
