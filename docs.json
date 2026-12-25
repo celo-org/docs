@@ -33,7 +33,7 @@
         "https://github.com/celo-org",
         "https://x.com/Celo",
         "https://www.youtube.com/@CeloOrg",
-        "https://discord.com/invite/celo",
+        "https://discord.com/invite/celoorg",
         "https://forum.celo.org/",
         "https://l2beat.com/scaling/projects/celo"
       ]
@@ -559,7 +559,7 @@
         },
         {
           "anchor": "Support",
-          "href": "https://discord.com/invite/celo",
+          "href": "https://discord.com/invite/celoorg",
           "icon": "bullhorn"
         },
         {
@@ -584,7 +584,7 @@
     "links": [
       {
         "label": "Community",
-        "href": "https://discord.com/invite/celo"
+        "href": "https://discord.com/invite/celoorg"
       },
       {
         "label": "Celo.org",
@@ -1204,7 +1204,7 @@
     },
     {
       "source": "/legacy/validator/discord",
-      "destination": "https://discord.com/invite/celo"
+      "destination": "https://discord.com/invite/celoorg"
     },
     {
       "source": "/blog/2022/01/08/valora-wc-v1",
@@ -4722,7 +4722,7 @@
             "label": "Youtube"
           },
           {
-            "href": "https://discord.com/invite/celo",
+            "href": "https://discord.com/invite/celoorg",
             "label": "Discord"
           },
           {
