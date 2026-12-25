@@ -106,6 +106,7 @@ The policy, decided for the restructure: **troubleshooting-first.**
 
 - Internal links are root-relative with no extension: `[Fee abstraction](/build/fee-abstraction/overview)`. Never `./`, `../`, or `.mdx`. Anchors are fine: `/build/fee-abstraction/using-fee-abstraction#adapter-addresses`. `mint broken-links` does not validate anchors — check them by hand.
 - External links use the full URL. Link to the canonical source (the standard, the SDK docs, the contract on the explorer).
+- Link to the Celo Discord as `https://chat.celo.org`, never a direct `discord.com/invite/...` or `discord.gg/...` invite. We control where `chat.celo.org` points; an invite name can pass to another server. Links to a specific channel (`discord.com/channels/...`) are fine.
 - Components in use: `Card`/`CardGroup` for index and landing pages, `Tabs`/`Tab` for per-OS or per-client variants, `Accordion`/`AccordionGroup` for optional depth, `Frame` around images, `CodeGroup` for the same step in several package managers. Numbered procedures are plain markdown lists. Keep to this set so pages look alike.
 - A component must be a Mintlify built-in, imported from `/snippets/`, or defined in the page. `mint validate` and `mint broken-links` do not notice a misspelled tag (`<Notte>`); `node scripts/check_components.mjs` does. It also catches lowercase block tags such as `<aside>`, which Mintlify drops from the page.
 - Images never carry information that is not also in the text. Agents and screen readers do not see screenshots.
