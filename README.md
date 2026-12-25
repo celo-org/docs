@@ -43,5 +43,5 @@ mint dev
 ### Resources
 
 - [Celo Documentation](https://docs.celo.org)
-- [Celo Discord](https://discord.com/invite/celo)
+- [Celo Discord](https://chat.celo.org)
 - [Mintlify Documentation](https://mintlify.com/docs)
