@@ -54,7 +54,7 @@
     "default": "dark"
   },
   "banner": {
-    "content": "📧 Celo Developers newsletter | Hackathons, funding opportunities and ecosystem updates, straight to your inbox. [Subscribe](https://celo-devs.beehiiv.com/subscribe)",
+    "content": "⚠️ Our Discord link has changed. Join only through [chat.celo.org](https://chat.celo.org). The old discord.com/invite/celo link now opens a server we don't recognise.",
     "dismissible": true
   },
   "fonts": {
