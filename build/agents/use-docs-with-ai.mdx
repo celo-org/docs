@@ -176,6 +176,21 @@ It also serves the `celo` skill as a resource (`mintlify://skills/celo`, the sam
       **Advanced:** ChatGPT's developer mode can connect arbitrary remote MCP servers, which would let you add `https://docs.celo.org/mcp` directly. OpenAI's documentation is inconsistent about which plans include it, availability has rolled out unevenly, and workspace admins can disable it — so check your own account under **Settings** → **Connectors** before relying on it. Note that ChatGPT's deep research connectors require an MCP server to expose tools named `search` and `fetch`; this server does not, so the deep research path will not work.
     </Info>
   </Tab>
+
+  <Tab title="Automatio">
+    Add the server to [Automatio](https://automatio.ai) from the **Integrations** page:
+
+    1. Open **Integrations** → **MCP** and click **Add by URL**.
+    2. Enter `Celo Docs` as the name and `https://docs.celo.org/mcp` as the URL.
+    3. Choose **No sign-in**, then click **Save and continue**.
+
+    **Try it:**
+
+    ```text
+    Use the Celo Docs MCP server: which adapter address do I pass as
+    feeCurrency to pay gas in USDC on Celo mainnet?
+    ```
+  </Tab>
 </Tabs>
 
 ## llms.txt and llms-full.txt
